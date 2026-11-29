@@ -692,6 +692,16 @@ input[type=number],input:not([type]),#labelText,select{
 .measurement-readout strong{white-space:nowrap;font-variant-numeric:tabular-nums}
 .measurement-wall-extra>summary{font-size:11px;padding:5px 0;color:var(--muted);cursor:pointer}
 .measurement-warning{color:#a54532!important}
+.scale-check-tools{margin:9px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.scale-check-tools>summary{padding:9px 0;font-size:11px;color:var(--muted);cursor:pointer}
+.scale-check-row{padding:8px 0;border-top:1px solid var(--line)}
+.scale-check-row small{display:block;font-size:11px;line-height:1.45;color:var(--muted);margin:5px 0}
+.scale-check-actions{display:flex;gap:9px;flex-wrap:wrap}
+.scale-check-actions button{padding:5px 0;font-size:11px;background:transparent;color:var(--muted);text-decoration:underline}
+.plan-anchor-controls{margin:0 0 15px;padding:0 0 12px;border-bottom:1px solid var(--line)}
+.plan-anchor-controls[hidden]{display:none}
+.plan-anchor-controls .switch-line{display:flex;gap:7px;align-items:flex-start;font-size:12px;line-height:1.45}
+#wallDuplicateBtn{min-height:36px;padding:7px 10px;font-size:12px;margin-right:5px}
 .room-list-controls{padding:10px 0;border-bottom:1px solid var(--line)}
 .room-list-controls>button{width:100%;min-height:34px}
 .room-create-row[hidden],#wallRoomTargetRow[hidden]{display:none}
@@ -773,7 +783,7 @@ input[type=number],input:not([type]),#labelText,select{
  .layers-panel:not(.mobile-objects-open)>:not(#measurementTools):not(.mobile-object-toggle){display:none}
  .layers-panel.mobile-objects-open{max-height:65vh;overflow-y:auto}
 }
-@media print{.measurement-tools,.measurement-object-panel,.measurement-overlay,.brahmasthan-tools,.wall-properties,.wall-edit-overlay,.ruler-properties,.manual-ruler-overlay{display:none!important}}
+@media print{.measurement-tools,.measurement-object-panel,.measurement-overlay,.brahmasthan-tools,.wall-properties,.wall-edit-overlay,.ruler-properties,.manual-ruler-overlay,.plan-anchor-controls{display:none!important}}
 
 #planImage{
   position:absolute;
