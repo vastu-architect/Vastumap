@@ -2,16 +2,15 @@
 (function(){
  'use strict';
  const selector='.vastu-grid,.purusha-grid,.axis-group,.overlay-wrap,.correction-object,.text-label,.footnote,.sticker';
- const controls=document.getElementById('planAnchorControls'),checkbox=document.getElementById('anchorToPlan');
  function selected(){return sel?.isConnected&&sel.matches(selector)?sel:null}
- function sceneChanged(){const el=selected();if(controls)controls.hidden=!el;if(checkbox)checkbox.checked=!!el&&el.dataset.followPlan==='true'}
- checkbox?.addEventListener('click',()=>{const el=selected();if(!el)return;pushHistory();el.dataset.followPlan=String(checkbox.checked);scheduleAutosave();notifyMeasurementSceneChanged()});
+ function sceneChanged(){window.VastuLayerControls?.sceneChanged()}
  function updatePanel(el){
   if(el!==sel)return;
-  if(selType==='grid')updGridPanel();else if(selType==='purusha')updPurushaPanel();else if(selType==='overlay')updOverlayPanel();else if(selType==='correction')updCorrectionPanel();else if(selType==='footnote')updFootnotePanel();
+  if(selType==='grid')updGridPanel();else if(selType==='purusha')updPurushaPanel();else if(selType==='overlay')updOverlayPanel();else if(selType==='correction')updCorrectionPanel();else if(selType==='footnote')updFootnotePanel();else if(selType==='label')updLabelPanel();
  }
  function resize(d,p){
   if(!['resize','overlay-resize','purusha-resize','correction-resize','footnote-resize'].includes(d.type))return false;
+  if(d.el.dataset.locked==='true')return true;
   if(!d.centeredResize){const size=sceneObjectSize(d.el);d.centeredResize={center:sceneObjectCenter(d.el),width:size.width,height:size.height,startX:d.x,startY:d.y,rotation:num(d.el.dataset.rot??d.el.dataset.rotation,0)*Math.PI/180}}
   const initial=d.centeredResize,dx=p.x-initial.startX,dy=p.y-initial.startY,cos=Math.cos(initial.rotation),sin=Math.sin(initial.rotation),x=dx*cos+dy*sin,y=-dx*sin+dy*cos;
   const sx=d.handle.includes('e')?1:d.handle.includes('w')?-1:0,sy=d.handle.includes('s')?1:d.handle.includes('n')?-1:0;
@@ -35,6 +34,7 @@
   const input=document.getElementById(id),handler=input?.oninput;if(!handler)return;
   input.oninput=function(event){
    const el=selected();if(!el)return handler.call(this,event);
+   if(el.dataset.locked==='true'){updatePanel(el);return}
    const before=id==='overlaySize'&&el.matches('.overlay-wrap')?sceneObjectSize(el):null;
    return preserveObjectCenter(el,()=>{handler.call(this,event);if(before){const width=parseFloat(el.style.width)||before.width,height=before.height*width/before.width;el.style.height=height+'px';el.dataset.height=height;const img=el.querySelector('img');if(img)img.style.height='100%'}});
   };
@@ -47,6 +47,6 @@
  updateFootnoteDimensions=function(width,height){const el=selected();if(!el)return originalFootnoteDimensions(width,height);return preserveObjectCenter(el,()=>originalFootnoteDimensions(width,height))};
  const originalResizeSticker=resizeSticker;
  resizeSticker=function(direction){const el=selected();if(!el)return originalResizeSticker(direction);return preserveObjectCenter(el,()=>originalResizeSticker(direction))};
- window.VastuPlanAnchor={sceneChanged,resize,objectCenter:sceneObjectCenter,objectSize:sceneObjectSize,preserveCenter:preserveObjectCenter,follows:el=>el?.dataset.followPlan==='true',rotateWithPlan:rotatePlanObjects};
+ window.VastuPlanAnchor={sceneChanged,resize,objectCenter:sceneObjectCenter,objectSize:sceneObjectSize,preserveCenter:preserveObjectCenter,follows:followsPlan,rotateWithPlan:rotatePlanObjects};
  sceneChanged();
 })();

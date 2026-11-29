@@ -33,6 +33,14 @@
   const dx=p.x-center.x,dy=p.y-center.y;
   return resultPoint(center.x+dx*cos-dy*sin,center.y+dx*sin+dy*cos);
  }
+ // Parallel text baselines remain upright in (-90, 90]; both vertical ties use 90.
+ function readableAngle(degrees){
+  finite(degrees,"degrees");
+  let angle=degrees%180;
+  if(angle>90)angle-=180;
+  else if(angle<=-90)angle+=180;
+  return angle===0?0:angle;
+ }
  function nearestOnSegment(p,a,b){
   p=point(p);a=point(a,"a");b=point(b,"b");
   const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);
@@ -203,7 +211,7 @@
   });
   return{factor,rows,tolerancePercent,maxPercent:factor===null?null:rows.reduce((max,row)=>Math.max(max,Math.abs(row.errorPercent)),0),consistent:factor!==null&&rows.every(row=>row.withinTolerance),verified:factor!==null&&rows.length>0};
  }
- const api=Object.freeze({distance,rotate,nearestOnSegment,wallAngle,wallPointAtAngle,constrainWallPoint,rectPoint,rectLocal,gridCenterOffset,sectorAt,brahmasthanLayout,metricGrid,rulerTicks,scaleResidual});
+ const api=Object.freeze({distance,rotate,readableAngle,nearestOnSegment,wallAngle,wallPointAtAngle,constrainWallPoint,rectPoint,rectLocal,gridCenterOffset,sectorAt,brahmasthanLayout,metricGrid,rulerTicks,scaleResidual});
  if(root)root.MeasurementGeometry=api;
  if(typeof module!=="undefined"&&module.exports)module.exports=api;
 })(typeof window!=="undefined"?window:null);
