@@ -181,7 +181,29 @@
   }
   return{stepCm,majorStepCm,ticks};
  }
- const api=Object.freeze({distance,rotate,nearestOnSegment,wallAngle,wallPointAtAngle,constrainWallPoint,rectPoint,rectLocal,gridCenterOffset,sectorAt,brahmasthanLayout,metricGrid,rulerTicks});
+ // A primary reference sets the uniform scale. Independent checks only report
+ // residuals; disagreeing measurements must never silently alter that scale.
+ function scaleResidual(calibration,checks,tolerancePercent=2){
+  finite(tolerancePercent,"tolerancePercent");
+  if(tolerancePercent<0)throw new RangeError("tolerancePercent must not be negative");
+  if(!Array.isArray(checks)||checks.length>50)throw new RangeError("checks must contain at most 50 segments");
+  function reference(value,name){
+   if(!value||typeof value!=="object")throw new TypeError(name+" must be an object");
+   const a=point(value.a,name+".a"),b=point(value.b,name+".b"),lengthCm=finite(value.lengthCm,name+".lengthCm"),pixels=distance(a,b);
+   if(lengthCm<=0||pixels===0)throw new RangeError(name+" must have positive measured and scene lengths");
+   return{a,b,lengthCm,pixels};
+  }
+  let factor=null;
+  if(calibration!==null&&calibration!==undefined){const primary=reference(calibration,"calibration");factor=finite(primary.lengthCm/primary.pixels,"scale factor")}
+  const rows=Array.from(checks,(value,index)=>{
+   const check=reference(value,"checks["+index+"]");
+   const predictedCm=factor===null?null:finite(check.pixels*factor,"predicted length"),errorCm=predictedCm===null?null:finite(predictedCm-check.lengthCm,"length residual"),errorPercent=errorCm===null?null:finite(errorCm/check.lengthCm*100,"relative residual");
+   const withinTolerance=errorPercent===null?null:Math.abs(errorPercent)<=tolerancePercent+Number.EPSILON*32*Math.max(1,tolerancePercent);
+   return{id:value.id??"",name:value.name??"",actualCm:check.lengthCm,predictedCm,errorCm,errorPercent,withinTolerance};
+  });
+  return{factor,rows,tolerancePercent,maxPercent:factor===null?null:rows.reduce((max,row)=>Math.max(max,Math.abs(row.errorPercent)),0),consistent:factor!==null&&rows.every(row=>row.withinTolerance),verified:factor!==null&&rows.length>0};
+ }
+ const api=Object.freeze({distance,rotate,nearestOnSegment,wallAngle,wallPointAtAngle,constrainWallPoint,rectPoint,rectLocal,gridCenterOffset,sectorAt,brahmasthanLayout,metricGrid,rulerTicks,scaleResidual});
  if(root)root.MeasurementGeometry=api;
  if(typeof module!=="undefined"&&module.exports)module.exports=api;
 })(typeof window!=="undefined"?window:null);

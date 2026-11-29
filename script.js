@@ -1,7 +1,7 @@
 let sel=null,selType="",gridCounter=0,labelCounter=0,footnoteCounter=0,stickerCounter=0,axisCounter=0,overlayCounter=0,purushaCounter=0,correctionCounter=0,captionGroupCounter=0,correctionGroups={},planData="",lastPlanRot=0,drag=null,zoomLevel=1,historyStack=[],redoStack=[],isRestoring=false,projectBaseName="vastu-project",exportBaseName="vastu-map";
 const canvas=document.getElementById("canvas"),plan=document.getElementById("planImage");
 plan.dataset.visible="true";
-const PROJECT_VERSION="4.6";
+const PROJECT_VERSION="4.7";
 const AUTOSAVE_KEY="vastu-studio-autosave-v1";
 let planDataRefCounter=0;
 let autosaveTimer=null,autosavePaused=false,recoveryPending=false;
@@ -28,7 +28,7 @@ let measurementSceneChangePending=false;
 function notifyMeasurementSceneChanged(){
  if(measurementSceneChangePending)return;
  measurementSceneChangePending=true;
- queueMicrotask(()=>{measurementSceneChangePending=false;window.VastuInteraction?.sceneChanged();window.VastuBrahmasthan?.sceneChanged();window.VastuRuler?.sceneChanged();window.VastuMeasurements?.sceneChanged()});
+ queueMicrotask(()=>{measurementSceneChangePending=false;window.VastuInteraction?.sceneChanged();window.VastuPlanAnchor?.sceneChanged();window.VastuBrahmasthan?.sceneChanged();window.VastuRuler?.sceneChanged();window.VastuMeasurements?.sceneChanged()});
 }
 function clearSel(){if(drag)stop();document.querySelectorAll(".selected").forEach(e=>e.classList.remove("selected"));sel=null;selType="";window.VastuInteraction?.sceneChanged();showProperties("");refreshLayers();notifyMeasurementSceneChanged()}
 function isLayerVisible(el){return !el.dataset||el.dataset.visible!=="false"}
@@ -180,28 +180,44 @@ function toggleCorrectionFocus(){
 imageInput.onchange=e=>{let f=e.target.files[0];if(!f)return;pushHistory();let r=new FileReader();r.onload=x=>{MeasurementState.replace(MeasurementState.defaults());planData=x.target.result;plan.src=planData;selectPlan();scheduleAutosave()};r.readAsDataURL(f)}
 overlayInput.onchange=e=>{let f=e.target.files[0];if(!f)return;pushHistory();let r=new FileReader();r.onload=x=>{addOverlayImage({src:x.target.result});scheduleAutosave()};r.readAsDataURL(f)}
 planRot.onfocus=()=>pushHistory();planRot.oninput=()=>setPlanRot(planRot.value);planOpacity.onfocus=()=>pushHistory();planOpacity.oninput=e=>{plan.style.opacity=e.target.value/100;planOpacityTxt.innerText=e.target.value};
+// Geometry uses the object box, including labels and hidden objects, before rotation.
+function sceneObjectSize(el){
+ const hidden=el.hidden,display=el.style.display,visibility=el.style.visibility,transform=el.style.transform;
+ if(hidden||getComputedStyle(el).display==="none"){el.hidden=false;el.style.display="block";el.style.visibility="hidden"}
+ el.style.transform="none";
+ const box=el.getBoundingClientRect(),area=canvas.getBoundingClientRect(),scale=area.width/canvas.offsetWidth||1;
+ const width=box.width/scale||parseFloat(el.style.width)||el.offsetWidth||1,height=box.height/scale||parseFloat(el.style.height)||el.offsetHeight||1;
+ el.style.transform=transform;el.style.display=display;el.style.visibility=visibility;el.hidden=hidden;
+ return{width,height};
+}
+function sceneObjectCenter(el){const size=sceneObjectSize(el);return{x:num(parseFloat(el.style.left),0)+size.width/2,y:num(parseFloat(el.style.top),0)+size.height/2}}
+function placeObjectCenter(el,center){const size=sceneObjectSize(el);el.style.left=(center.x-size.width/2)+"px";el.style.top=(center.y-size.height/2)+"px"}
+function preserveObjectCenter(el,action){const center=sceneObjectCenter(el);action();placeObjectCenter(el,center);if(el.matches(".correction-object"))updateCorrectionCaptionPosition(el)}
+function initializePlanAttachment(el,data,type){
+ const legacy=(type==="grid"||type==="axis")&&(data.locked===true||data.locked==="true");
+ el.dataset.followPlan=String(data.followPlan===undefined?legacy:data.followPlan===true);
+ if(type==="footnote"||type==="sticker"){el.dataset.rotation=num(data.rotation,0);el.style.transform=`rotate(${el.dataset.rotation}deg)`}
+}
+function rotatePlanObjects(delta){
+ if(!delta)return;
+ canvas.querySelectorAll(".vastu-grid,.purusha-grid,.axis-group,.overlay-wrap,.correction-object,.text-label,.footnote,.sticker").forEach(el=>{
+  if(el.dataset.followPlan!=="true")return;
+  const center=sceneObjectCenter(el),next=MeasurementGeometry.rotate(center,{x:800,y:600},delta),key=el.matches(".vastu-grid,.text-label")?"rot":"rotation";
+  el.dataset[key]=nd(num(el.dataset[key],0)+delta);el.style.transform=`rotate(${el.dataset[key]}deg)`;placeObjectCenter(el,next);
+  if(el.matches(".correction-object")){
+   if(el.dataset.captionTargetX!==undefined&&el.dataset.captionTargetY!==undefined){const p=MeasurementGeometry.rotate({x:num(el.dataset.captionTargetX,0),y:num(el.dataset.captionTargetY,0)},{x:800,y:600},delta);el.dataset.captionTargetX=p.x;el.dataset.captionTargetY=p.y}
+   updateCorrectionCaptionPosition(el);
+  }
+ });
+ if(sel){if(selType==="grid")updGridPanel();else if(selType==="axis")updAxisPanel();else if(selType==="correction")updCorrectionPanel();else if(selType==="purusha")updPurushaPanel();else if(selType==="overlay")updOverlayPanel();else if(selType==="label")updLabelPanel()}
+}
 function setPlanRot(v){
  let n=nd(v),delta=n-lastPlanRot;
  plan.dataset.rotation=n;
  planRot.value=fmtDeg(n);
  planDegTxt.innerText=fmtDeg(n);
  plan.style.transform=`translate(-50%,-50%) rotate(${n}deg)`;
- document.querySelectorAll(".vastu-grid").forEach(g=>{
-  if(g.dataset.locked==="true"){
-   let d=nd((+g.dataset.rot||0)+delta);
-   g.dataset.rot=d;
-   g.style.transform=`rotate(${d}deg)`;
-   if(g===sel)updGridPanel();
-  }
- });
- document.querySelectorAll(".axis-group").forEach(g=>{
-  if(g.dataset.locked==="true"){
-   let d=nd((+g.dataset.rotation||0)+delta);
-   g.dataset.rotation=d;
-   g.style.transform=`rotate(${d}deg)`;
-   if(g===sel)updAxisPanel();
-  }
- });
+ rotatePlanObjects(delta);
  lastPlanRot=n;
  notifyMeasurementSceneChanged();
 }
@@ -254,7 +270,7 @@ function addGrid(d={}){
  ["nw","n","ne","e","se","s","sw","w"].forEach(p=>{const h=document.createElement("div");h.className="handle "+p;h.onmousedown=startResize;h.ontouchstart=startResize;g.appendChild(h)});
  const rh=document.createElement("div");rh.className="rotate-handle";rh.onmousedown=startRot;rh.ontouchstart=startRot;g.appendChild(rh);
  g.onmousedown=startDrag;g.ontouchstart=startDrag;g.onclick=e=>{e.stopPropagation();select(g,"grid")};
- canvas.appendChild(g);updateGridTypography(g);applyLayerVisibility(g,"grid");select(g,"grid");
+ initializePlanAttachment(g,d,"grid");canvas.appendChild(g);updateGridTypography(g);applyLayerVisibility(g,"grid");select(g,"grid");
 }
 function select(e,t){if(sel!==e)clearSel();sel=e;selType=t;e.classList.add("selected");showProperties(t);if(t==="grid")updGridPanel();if(t==="label")updLabelPanel();if(t==="footnote")updFootnotePanel();if(t==="axis")updAxisPanel();if(t==="overlay")updOverlayPanel();if(t==="purusha")updPurushaPanel();if(t==="correction")updCorrectionPanel();refreshLayers();notifyMeasurementSceneChanged()}
 function updGridPanel(){
@@ -375,7 +391,7 @@ function addPurushaGrid(d={}){
    wrap.appendChild(h);
  });
 
- prepGeneric(wrap,"purusha");
+ initializePlanAttachment(wrap,d,"purusha");prepGeneric(wrap,"purusha");
  canvas.appendChild(wrap);
  applyLayerVisibility(wrap,"purusha");
  select(wrap,"purusha");
@@ -471,7 +487,7 @@ function addOverlayImage(d={}){
    wrap.appendChild(h);
  });
 
- prepGeneric(wrap,"overlay");
+ initializePlanAttachment(wrap,d,"overlay");prepGeneric(wrap,"overlay");
  canvas.appendChild(wrap);
  applyLayerVisibility(wrap,"overlay");
  select(wrap,"overlay");
@@ -677,7 +693,7 @@ function correctionArt(data){
 }
 function isMeasuredCorrection(def){return def.measurable!==false&&def.weight!==undefined}
 function correctionState(el){
- return {category:el.dataset.category,item:el.dataset.item,left:parseFloat(el.style.left),top:parseFloat(el.style.top),width:num(el.dataset.width,80),height:num(el.dataset.height,80),rotation:num(el.dataset.rotation,0),opacity:num(el.dataset.opacity,100),locked:el.dataset.locked||"false",visible:isLayerVisible(el),keepRatio:el.dataset.keepRatio!=="false",weight:num(el.dataset.weight,0),unit:el.dataset.unit||"г",showWeight:el.dataset.showWeight!=="false",showCaption:el.dataset.showCaption!=="false",caption:el.dataset.caption||"",captionDx:num(el.dataset.captionDx,0),captionDy:num(el.dataset.captionDy,0),captionRotation:num(el.dataset.captionRotation,0),captionGroup:el.dataset.captionGroup||"",captionHost:el.dataset.captionHost==="true",captionTargetX:num(el.dataset.captionTargetX,null),captionTargetY:num(el.dataset.captionTargetY,null),material:el.dataset.material||"",shape:el.dataset.shape||"",quantity:num(el.dataset.quantity,1),arrangement:el.dataset.arrangement||"compact"};
+ return {followPlan:el.dataset.followPlan==="true",category:el.dataset.category,item:el.dataset.item,left:parseFloat(el.style.left),top:parseFloat(el.style.top),width:num(el.dataset.width,80),height:num(el.dataset.height,80),rotation:num(el.dataset.rotation,0),opacity:num(el.dataset.opacity,100),locked:el.dataset.locked||"false",visible:isLayerVisible(el),keepRatio:el.dataset.keepRatio!=="false",weight:num(el.dataset.weight,0),unit:el.dataset.unit||"г",showWeight:el.dataset.showWeight!=="false",showCaption:el.dataset.showCaption!=="false",caption:el.dataset.caption||"",captionDx:num(el.dataset.captionDx,0),captionDy:num(el.dataset.captionDy,0),captionRotation:num(el.dataset.captionRotation,0),captionGroup:el.dataset.captionGroup||"",captionHost:el.dataset.captionHost==="true",captionTargetX:num(el.dataset.captionTargetX,null),captionTargetY:num(el.dataset.captionTargetY,null),material:el.dataset.material||"",shape:el.dataset.shape||"",quantity:num(el.dataset.quantity,1),arrangement:el.dataset.arrangement||"compact"};
 }
 function applyCorrectionGroup(el){
  const group=correctionGroups[el.dataset.category]||{visible:true,opacity:100};
@@ -965,7 +981,7 @@ function addCorrection(categoryId,itemId,d={}){
  const caption=document.createElement("span");caption.className="correction-caption";caption.onmousedown=startCorrectionCaptionDrag;caption.ontouchstart=startCorrectionCaptionDrag;wrap.appendChild(caption);
  ["nw","n","ne","e","se","s","sw","w"].forEach(pos=>{const h=document.createElement("div");h.className="correction-handle "+pos;h.onmousedown=startCorrectionResize;h.ontouchstart=startCorrectionResize;wrap.appendChild(h)});
  const rotate=document.createElement("div");rotate.className="correction-rotate-handle";rotate.onmousedown=startCorrectionRot;rotate.ontouchstart=startCorrectionRot;wrap.appendChild(rotate);
- prepGeneric(wrap,"correction");canvas.appendChild(wrap);updateCorrectionArt(wrap);select(wrap,"correction");return wrap;
+ initializePlanAttachment(wrap,d,"correction");prepGeneric(wrap,"correction");canvas.appendChild(wrap);updateCorrectionArt(wrap);select(wrap,"correction");return wrap;
 }
 function updCorrectionPanel(){
  if(selType!=="correction")return;
@@ -1054,13 +1070,13 @@ correctionShape.onchange=e=>{if(selType!=="correction")return;pushHistory();sel.
 correctionQuantity.onchange=e=>{if(selType!=="correction")return;pushHistory();sel.dataset.quantity=e.target.value;updateCorrectionArt(sel);updCorrectionPanel();refreshLayers()};
 correctionArrangement.onchange=e=>{if(selType!=="correction")return;pushHistory();sel.dataset.arrangement=e.target.value;updateCorrectionArt(sel);updCorrectionPanel();refreshLayers()};
 if(typeof correctionStoneQuantity!=="undefined")correctionStoneQuantity.onchange=e=>{if(selType!=="correction")return;pushHistory();sel.dataset.quantity=e.target.value;updateCorrectionArt(sel);updCorrectionPanel();refreshLayers()};
-function addTextLabel(d={}){if(!isRestoring && Object.keys(d).length===0) pushHistory();labelCounter++;let l=document.createElement("div");l.className="text-label";l.dataset.rot=d.rotation??0;l.dataset.fs=d.fontSize??22;l.dataset.visible=d.visible===false||d.visible==="false"?"false":"true";l.innerText=d.text??"Надпись";const place=defaultPlacement(120,38,labelCounter-1);l.style.left=(d.left??place.left)+"px";l.style.top=(d.top??place.top)+"px";l.style.fontSize=l.dataset.fs+"px";l.style.transform=`rotate(${l.dataset.rot}deg)`;prepGeneric(l,"label");canvas.appendChild(l);applyLayerVisibility(l,"label");select(l,"label");updLabelPanel()}
-function duplicateTextLabel(){if(selType!=="label")return;pushHistory();addTextLabel({left:parseFloat(sel.style.left)+24,top:parseFloat(sel.style.top)+24,text:sel.innerText,rotation:num(sel.dataset.rot,0),fontSize:num(sel.dataset.fs,22),visible:isLayerVisible(sel)})}
+function addTextLabel(d={}){if(!isRestoring && Object.keys(d).length===0) pushHistory();labelCounter++;let l=document.createElement("div");l.className="text-label";l.dataset.rot=d.rotation??0;l.dataset.fs=d.fontSize??22;l.dataset.visible=d.visible===false||d.visible==="false"?"false":"true";l.innerText=d.text??"Надпись";const place=defaultPlacement(120,38,labelCounter-1);l.style.left=(d.left??place.left)+"px";l.style.top=(d.top??place.top)+"px";l.style.fontSize=l.dataset.fs+"px";l.style.transform=`rotate(${l.dataset.rot}deg)`;initializePlanAttachment(l,d,"label");prepGeneric(l,"label");canvas.appendChild(l);applyLayerVisibility(l,"label");select(l,"label");updLabelPanel()}
+function duplicateTextLabel(){if(selType!=="label")return;pushHistory();addTextLabel({left:parseFloat(sel.style.left)+24,top:parseFloat(sel.style.top)+24,text:sel.innerText,rotation:num(sel.dataset.rot,0),fontSize:num(sel.dataset.fs,22),visible:isLayerVisible(sel),followPlan:sel.dataset.followPlan==="true"})}
 function updLabelPanel(){if(selType!="label")return;labelText.value=sel.innerText;fontSize.value=sel.dataset.fs;fontTxt.innerText=sel.dataset.fs;labelRot.value=fmtDeg(sel.dataset.rot||0);labelDeg.innerText=labelRot.value}
 labelText.onfocus=()=>pushHistory();labelText.oninput=e=>{if(selType=="label")sel.innerText=e.target.value||" "};fontSize.onfocus=()=>pushHistory();fontSize.oninput=e=>{if(selType=="label"){sel.dataset.fs=e.target.value;sel.style.fontSize=e.target.value+"px";fontTxt.innerText=e.target.value}};labelRot.onfocus=()=>pushHistory();labelRot.oninput=e=>{if(selType=="label"){const rot=nd(e.target.value);sel.dataset.rot=rot;sel.style.transform=`rotate(${rot}deg)`;labelDeg.innerText=fmtDeg(rot)}}
 function clamp(v,min,max){return Math.max(min,Math.min(max,v))}
 function footnoteState(el){
- return {left:parseFloat(el.style.left),top:parseFloat(el.style.top),width:num(el.dataset.width,240),height:num(el.dataset.height,160),title:el.dataset.title||"Сноска "+(el.dataset.index||""),text:el.dataset.text||"",fontSize:num(el.dataset.fontSize,14),format:el.dataset.format||"paragraphs",visible:isLayerVisible(el)};
+ return {followPlan:el.dataset.followPlan==="true",rotation:num(el.dataset.rotation,0),left:parseFloat(el.style.left),top:parseFloat(el.style.top),width:num(el.dataset.width,240),height:num(el.dataset.height,160),title:el.dataset.title||"Сноска "+(el.dataset.index||""),text:el.dataset.text||"",fontSize:num(el.dataset.fontSize,14),format:el.dataset.format||"paragraphs",visible:isLayerVisible(el)};
 }
 function formattedFootnoteHTML(text,format){
  const raw=String(text||"").trim();
@@ -1115,7 +1131,7 @@ function addFootnote(d={}){
  const body=document.createElement("div");body.className="footnote-body";
  wrap.append(header,body);
  ["nw","n","ne","e","se","s","sw","w"].forEach(pos=>{const h=document.createElement("div");h.className="footnote-handle "+pos;h.onmousedown=startFootnoteResize;h.ontouchstart=startFootnoteResize;wrap.appendChild(h)});
- prepGeneric(wrap,"footnote");canvas.appendChild(wrap);updateFootnote(wrap);applyLayerVisibility(wrap,"footnote");select(wrap,"footnote");
+ initializePlanAttachment(wrap,d,"footnote");prepGeneric(wrap,"footnote");canvas.appendChild(wrap);updateFootnote(wrap);applyLayerVisibility(wrap,"footnote");select(wrap,"footnote");
 }
 function duplicateFootnote(){
  if(selType!=="footnote")return;
@@ -1194,13 +1210,13 @@ function addSticker(color,d={}){
  s.className="sticker";s.dataset.color=d.color??color;s.dataset.size=size;s.dataset.visible=d.visible===false||d.visible==="false"?"false":"true";
  s.innerText="★";s.style.color=s.dataset.color==="green"?"#18a558":"#d62828";
  s.style.left=(d.left??Math.round(anchor.x-size/2+offset.x))+"px";s.style.top=(d.top??Math.round(anchor.y-size/2+offset.y))+"px";s.style.fontSize=size+"px";
- prepGeneric(s,"sticker");canvas.appendChild(s);applyLayerVisibility(s,"sticker");select(s,"sticker");
+ initializePlanAttachment(s,d,"sticker");prepGeneric(s,"sticker");canvas.appendChild(s);applyLayerVisibility(s,"sticker");select(s,"sticker");
 }
 function resizeSticker(n){if(selType!="sticker")return;pushHistory();let sz=Math.max(12,(+sel.dataset.size||38)+n*4);sel.dataset.size=sz;sel.style.fontSize=sz+"px"}
 function duplicateSticker(){
  if(selType!="sticker")return;
  pushHistory();
- addSticker(sel.dataset.color,{left:parseFloat(sel.style.left)+24,top:parseFloat(sel.style.top)+24,color:sel.dataset.color,size:num(sel.dataset.size,38),visible:true});
+ addSticker(sel.dataset.color,{left:parseFloat(sel.style.left)+24,top:parseFloat(sel.style.top)+24,color:sel.dataset.color,size:num(sel.dataset.size,38),rotation:num(sel.dataset.rotation,0),followPlan:sel.dataset.followPlan==="true",visible:true});
 }
 const MAX_AXIS_GROUPS=2;
 function currentAxis(){return selType==="axis"?sel:null}
@@ -1250,7 +1266,7 @@ function addAxes(d={}){
  wrap.onmousedown=startAxisDrag;
  wrap.ontouchstart=startAxisDrag;
  wrap.onclick=e=>{e.stopPropagation();select(wrap,"axis")};
- canvas.appendChild(wrap);
+ initializePlanAttachment(wrap,d,"axis");canvas.appendChild(wrap);
  updateAxisVisual(wrap);
  applyLayerVisibility(wrap,"axis");
  select(wrap,"axis");
@@ -1430,7 +1446,10 @@ function collect(options={}){
  let groups=Object.fromEntries(Object.entries(correctionGroups).map(([key,value])=>[key,{visible:value.visible,opacity:value.opacity}]));
  const objects={grids,labels,footnotes,stickers,axes,overlays,purushas,corrections};
  Object.entries(measurementObjectSelectors).forEach(([key,selector])=>{
-  [...canvas.querySelectorAll(selector)].forEach((el,index)=>objects[key][index].measurementId=ensureMeasurementObjectId(el));
+  [...canvas.querySelectorAll(selector)].forEach((el,index)=>{
+   const item=objects[key][index];item.measurementId=ensureMeasurementObjectId(el);item.followPlan=el.dataset.followPlan==="true";
+   if(key==="labels"||key==="stickers"){const size=sceneObjectSize(el);item.width=size.width;item.height=size.height;if(key==="stickers")item.rotation=num(el.dataset.rotation,0)}
+  });
  });
  return{version:PROJECT_VERSION,planImageData:includePlanData?planData:undefined,planImageRef:currentPlanRef,planVisible:isLayerVisible(plan),planRotation:num(plan.dataset.rotation,planRot.value),planOpacity:num(planOpacity.value,85),zoomLevel,...objects,correctionGroups:groups,measurements:MeasurementState.serialize()};
 }
@@ -1519,6 +1538,7 @@ function listFromProject(project,key){
 }
 function projectItem(value,path,dimensions={}){
  const item={...projectRecord(value,path)};
+ if(item.followPlan!==undefined&&typeof item.followPlan!=="boolean")projectFormatError(path+".followPlan","ожидается логическое значение");
  ["left","top","rotation","captionDx","captionDy","captionRotation"].forEach(key=>{
   if(item[key]!==undefined)item[key]=projectNumber(item[key],path+"."+key);
  });
@@ -1552,7 +1572,7 @@ function migrateProject(value){
  if(p.planRotation!==undefined)p.planRotation=projectNumber(p.planRotation,"planRotation");
  if(p.planOpacity!==undefined)p.planOpacity=projectNumber(p.planOpacity,"planOpacity",{min:0,max:100});
  if(p.zoomLevel!==undefined)p.zoomLevel=projectNumber(p.zoomLevel,"zoomLevel",{positive:true});
- const dimensions={grids:{width:480,height:480},labels:{},footnotes:{width:240,height:160},stickers:{},axes:{},overlays:{width:420,height:420},purushas:{width:PURUSHA_DEFAULT_WIDTH,height:PURUSHA_DEFAULT_HEIGHT},corrections:{width:80,height:80}};
+ const dimensions={grids:{width:480,height:480},labels:{width:120,height:38},footnotes:{width:240,height:160},stickers:{width:38,height:38},axes:{},overlays:{width:420,height:420},purushas:{width:PURUSHA_DEFAULT_WIDTH,height:PURUSHA_DEFAULT_HEIGHT},corrections:{width:80,height:80}};
  lists.forEach(key=>p[key]=listFromProject(project,key).map((item,index)=>projectItem(item,key+"["+index+"]",dimensions[key])));
  const measurementIds=new Set();
  lists.forEach(key=>p[key].forEach((item,index)=>{
@@ -1783,9 +1803,9 @@ function exportArea(p,planFrame,labels=[]){
   const group=p.correctionGroups[o.category]||{visible:true};
   if(o.visible!==false&&group.visible)includeExportRect(bounds,o.left,o.top,o.width,o.height+(o.showCaption===false?0:20),o.rotation);
  });
- (p.labels||[]).forEach(l=>{if(l.visible!==false)includeExportRect(bounds,l.left,l.top,Math.max(20,l.text.length*l.fontSize*.62),l.fontSize*1.35,l.rotation)});
- (p.footnotes||[]).forEach(n=>{if(n.visible!==false)includeExportRect(bounds,n.left,n.top,n.width,n.height)});
- (p.stickers||[]).forEach(s=>{if(s.visible!==false)includeExportRect(bounds,s.left,s.top,s.size,s.size)});
+ (p.labels||[]).forEach(l=>{if(l.visible!==false)includeExportRect(bounds,l.left,l.top,num(l.width,Math.max(20,l.text.length*l.fontSize*.62)),num(l.height,l.fontSize*1.35),l.rotation)});
+ (p.footnotes||[]).forEach(n=>{if(n.visible!==false)includeExportRect(bounds,n.left,n.top,n.width,n.height,num(n.rotation,0))});
+ (p.stickers||[]).forEach(s=>{if(s.visible!==false)includeExportRect(bounds,s.left,s.top,num(s.width,s.size),num(s.height,s.size),num(s.rotation,0))});
  labels.forEach(label=>includeExportRect(bounds,label.x,label.y,label.width,label.height,label.rotation||0));
  (window.VastuBrahmasthan?.exportBounds?.(p)||[]).forEach(point=>{
   if(Number.isFinite(point.x)&&Number.isFinite(point.y))includeExportPoint(bounds,point.x,point.y);
@@ -1953,14 +1973,12 @@ function exportFootnoteSVG(note){
 async function renderExportCanvas(scale=1){
  scale=Math.max(1,Math.min(3,Number(scale)||1));
  const result=await buildSVG();
- const img=new Image();
- const url=URL.createObjectURL(new Blob([result.svg],{type:"image/svg+xml"}));
+ const prepared=await window.VastuExportAssets.prepare(result.svg,scale);
+ let url;
  try{
-  await new Promise((resolve,reject)=>{
-   img.onload=resolve;
-   img.onerror=reject;
-   img.src=url;
-  });
+  const img=new Image();
+  url=URL.createObjectURL(new Blob([prepared.svg],{type:"image/svg+xml"}));
+  await window.VastuExportAssets.decodeImage(img,url);
   const c=document.createElement("canvas");
   c.width=Math.round(result.width*scale);
   c.height=Math.round(result.height*scale);
@@ -1970,7 +1988,8 @@ async function renderExportCanvas(scale=1){
   ctx.drawImage(img,0,0,c.width,c.height);
   return c;
  }finally{
-  URL.revokeObjectURL(url);
+  if(url)URL.revokeObjectURL(url);
+  prepared.release();
  }
 }
 async function html2canvasLike(filename="vastu-map.png",scale=1){
@@ -2068,9 +2087,9 @@ async function buildSVG(){
   svg+=`<image href="${src}" x="${o.left}" y="${o.top}" width="${o.width}" height="${o.height}" opacity="${opacity}" transform="rotate(${o.rotation} ${o.left+o.width/2} ${o.top+o.height/2})"/>`;
  });
  exportLabels.forEach(label=>svg+=exportLabelSVG(label));
- p.labels.forEach(l=>{if(l.visible!==false)svg+=`<text x="${l.left}" y="${l.top+l.fontSize}" font-size="${l.fontSize}" font-weight="700" transform="rotate(${l.rotation} ${l.left} ${l.top+l.fontSize})">${esc(l.text)}</text>`;});
- (p.footnotes||[]).forEach(note=>svg+=exportFootnoteSVG(note));
- p.stickers.forEach(s=>{if(s.visible!==false)svg+=`<text x="${s.left}" y="${s.top+s.size*.9}" font-size="${s.size}" fill="${s.color==='green'?'#18a558':'#d62828'}">★</text>`;});
+ p.labels.forEach(l=>{if(l.visible!==false){const cx=l.left+num(l.width,Math.max(20,l.text.length*l.fontSize*.62))/2,cy=l.top+num(l.height,l.fontSize*1.35)/2;svg+=`<text x="${l.left}" y="${l.top+l.fontSize}" font-family="Arial,sans-serif" font-size="${l.fontSize}" font-weight="700" transform="rotate(${l.rotation} ${cx} ${cy})">${esc(l.text)}</text>`;}});
+ (p.footnotes||[]).forEach(note=>{if(note.visible!==false)svg+=`<g transform="rotate(${num(note.rotation,0)} ${note.left+note.width/2} ${note.top+note.height/2})">${exportFootnoteSVG(note)}</g>`;});
+ p.stickers.forEach(s=>{if(s.visible!==false){const cx=s.left+num(s.width,s.size)/2,cy=s.top+num(s.height,s.size)/2;svg+=`<text x="${s.left}" y="${s.top+s.size*.9}" font-family="Arial,sans-serif" font-size="${s.size}" fill="${s.color==='green'?'#18a558':'#d62828'}" transform="rotate(${num(s.rotation,0)} ${cx} ${cy})">★</text>`;}});
  if(p.measurements?.export)svg+=await window.VastuMeasurements?.exportSVG?.(p)||"";
  return{svg:svg+"</svg>",width:area.width,height:area.height};
 }
@@ -2269,6 +2288,7 @@ function startResize(e){
  drag={
    type:"resize",
    el:g,
+   x:p.x,y:p.y,
    handle,
    sx, sy,
    affectsX, affectsY,
@@ -2301,6 +2321,7 @@ function move(e){
  const p=point(e);
  if(drag.el.dataset.locked==="true"){stop();return;}
  if((drag.type==="drag"||drag.type==="generic")&&Math.hypot(p.x-drag.x,p.y-drag.y)*zoomLevel>=2)window.VastuInteraction?.beginDrag(drag.el);
+ if(window.VastuPlanAnchor?.resize(drag,p)){notifyMeasurementSceneChanged();return;}
 
  if(drag.type=="drag"||drag.type=="generic"){
    if(drag.el.classList&&drag.el.classList.contains("vastu-grid")&&drag.el.dataset.locked==="true")return;

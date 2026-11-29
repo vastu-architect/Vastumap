@@ -2,7 +2,7 @@
 (function(global){
  "use strict";
  const BAD_KEYS=new Set(["__proto__","prototype","constructor"]);
- const MAX_COORD=1000000,MAX_LENGTH_CM=1000000,MAX_WALLS=500,MAX_OBJECTS=2000,MAX_BRAHMASTHANS=200,MAX_ROOMS=100;
+ const MAX_COORD=1000000,MAX_LENGTH_CM=1000000,MAX_WALLS=500,MAX_OBJECTS=2000,MAX_BRAHMASTHANS=200,MAX_ROOMS=100,MAX_CALIBRATION_CHECKS=50;
  const own=(value,key)=>Object.prototype.hasOwnProperty.call(value,key);
  function fail(path,message){throw new Error("Измерения: поле «"+path+"» — "+message+".")}
  function safeTree(value,path="measurements",seen=new Set(),depth=0){
@@ -55,7 +55,7 @@
   });
  }
  function defaults(){
-  return{version:1,calibration:null,walls:[],rooms:[],activeRoomId:"",objects:{},brahmasthans:{},ruler:{visible:false,a:{x:500,y:600},b:{x:1100,y:600}},wallFreeAngle:false,wallSnap:true,wallBaseAngle:0,visible:true,showWalls:true,showObjects:true,showSectors:true,showCenter:false,showLabels:false,showGrid:false,gridStepCm:25,export:false,activeGridId:""};
+  return{version:1,calibration:null,calibrationChecks:[],walls:[],rooms:[],activeRoomId:"",objects:{},brahmasthans:{},ruler:{visible:false,a:{x:500,y:600},b:{x:1100,y:600}},wallFreeAngle:false,wallSnap:true,wallBaseAngle:0,visible:true,showWalls:true,showObjects:true,showSectors:true,showCenter:false,showLabels:false,showGrid:false,gridStepCm:25,export:false,activeGridId:""};
  }
  function normalize(data){
   if(data===undefined)return defaults();
@@ -65,6 +65,16 @@
   if(own(source,"calibration")&&source.calibration!==null){
    const calibration=record(source.calibration,"calibration");
    result.calibration={...endpoints(calibration,"calibration"),lengthCm:number(calibration.lengthCm,"calibration.lengthCm",{positive:true,max:MAX_LENGTH_CM})};
+  }
+  if(own(source,"calibrationChecks")){
+   if(!Array.isArray(source.calibrationChecks)||source.calibrationChecks.length>MAX_CALIBRATION_CHECKS)fail("calibrationChecks","ожидается список не более "+MAX_CALIBRATION_CHECKS+" контрольных отрезков");
+   const ids=new Set();
+   result.calibrationChecks=Array.from(source.calibrationChecks,(check,index)=>{
+    const path="calibrationChecks["+index+"]",entry=record(check,path),checkId=id(entry.id,path+".id");
+    if(ids.has(checkId))fail(path+".id","идентификатор отрезка повторяется");
+    ids.add(checkId);
+    return{id:checkId,name:own(entry,"name")?text(entry.name,path+".name",160):"Контрольный отрезок "+(index+1),...endpoints(entry,path),lengthCm:number(entry.lengthCm,path+".lengthCm",{positive:true,max:MAX_LENGTH_CM})};
+   });
   }
   if(own(source,"rooms")){
    if(!Array.isArray(source.rooms)||source.rooms.length>MAX_ROOMS)fail("rooms","ожидается список не более "+MAX_ROOMS+" комнат");

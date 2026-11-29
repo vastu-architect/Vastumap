@@ -2,7 +2,7 @@
 (function(){
  'use strict';
  const G=window.MeasurementGeometry,S=window.MeasurementState,NS='http://www.w3.org/2000/svg';
- const ui=Object.fromEntries(['wallFreeAngleBtn','wallSnap','wallDirectionBtn','wallDirectionResetBtn','wallDirectionStatus','wallProperties','wallPropertyName','wallPropertyLength','wallPropertyAngle','wallAngleApplyBtn','wallEditStatus','wallPropertiesDoneBtn'].map(id=>[id,document.getElementById(id)]));
+ const ui=Object.fromEntries(['wallFreeAngleBtn','wallSnap','wallDirectionBtn','wallDirectionResetBtn','wallDirectionStatus','wallProperties','wallPropertyName','wallPropertyLength','wallPropertyAngle','wallAngleApplyBtn','wallEditStatus','wallPropertiesDoneBtn','wallDuplicateBtn'].map(id=>[id,document.getElementById(id)]));
  const svg=document.createElementNS(NS,'svg');svg.id='wallEditOverlay';svg.classList.add('wall-edit-overlay');svg.setAttribute('viewBox','0 0 1600 1200');svg.setAttribute('aria-hidden','true');canvas.appendChild(svg);
  let bridge=null,frame=0,selection='',selectionState=null,gesture=null,drawingPreview=null,snapPoint=null,feedback='',suppressClickUntil=0;
  const state=()=>S.get(),escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
@@ -86,6 +86,7 @@
   if(ui.wallDirectionStatus)ui.wallDirectionStatus.textContent=Math.abs(state().wallBaseAngle)<.000001?'По осям изображения.':'Направление стен: '+format(state().wallBaseAngle)+'°. Существующие стены не меняются.';
   const wall=findWall(),view=wall?wallForDisplay(wall):drawingPreview;
   ui.wallProperties.hidden=!view;
+  if(ui.wallDuplicateBtn){ui.wallDuplicateBtn.hidden=!wall;ui.wallDuplicateBtn.disabled=!wall||state().walls.length>=500||!!gesture}
   if(view){
    propertyTitle.textContent='Стена';ui.wallPropertyName.textContent=wall?.name||'Новая стена';
    const length=G.distance(view.a,view.b),factor=bridge.factor();ui.wallPropertyLength.textContent=factor?format(length*factor)+' см':'Масштаб не задан';
@@ -96,7 +97,7 @@
   const ratio=scale(),showHits=!bridge.isDrawing()&&!gesture&&!sel&&(bridge.toolsOpen()||!!selection),lines=[];
   if(showHits)state().walls.filter(isShown).forEach(w=>{const shown=wallForDisplay(w),a=bridge.toCanvas(shown.a),b=bridge.toCanvas(shown.b);lines.push('<line data-wall-hit="'+escape(w.id)+'" x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" stroke="transparent" stroke-width="'+8/ratio+'" pointer-events="stroke"/>')});
   if(wall&&!bridge.isDrawing()){
-   ['a','b'].forEach(side=>{const p=bridge.toCanvas(view[side]);lines.push('<g class="wall-handle" data-wall-id="'+escape(wall.id)+'" data-wall-handle="'+side+'" pointer-events="all"><circle cx="'+p.x+'" cy="'+p.y+'" r="'+14/ratio+'" fill="transparent"/><circle cx="'+p.x+'" cy="'+p.y+'" r="'+5/ratio+'" fill="white" stroke="#9c6234" stroke-width="'+1.5/ratio+'"/></g>')});
+   ['a','b'].forEach(side=>{const p=bridge.toCanvas(view[side]);lines.push('<g class="wall-handle" data-wall-id="'+escape(wall.id)+'" data-wall-handle="'+side+'" pointer-events="all"><circle data-wall-handle-hit cx="'+p.x+'" cy="'+p.y+'" r="'+14/ratio+'" fill="transparent"/><circle data-wall-handle-marker cx="'+p.x+'" cy="'+p.y+'" r="'+3/ratio+'" fill="none" stroke="#9c6234" stroke-width="'+1/ratio+'"/><circle cx="'+p.x+'" cy="'+p.y+'" r="'+.65/ratio+'" fill="#9c6234" pointer-events="none"/></g>')});
   }
   if(snapPoint){const p=bridge.toCanvas(snapPoint);lines.push('<circle data-wall-snap-marker cx="'+p.x+'" cy="'+p.y+'" r="'+7/ratio+'" fill="none" stroke="#4d835d" stroke-width="'+1.5/ratio+'" pointer-events="none"/>')}
   svg.innerHTML=lines.join('');
@@ -108,6 +109,7 @@
   ui.wallDirectionBtn.addEventListener('click',()=>bridge.startDrawing('direction'));
   ui.wallDirectionResetBtn.addEventListener('click',()=>checkpoint(()=>state().wallBaseAngle=0));
   ui.wallPropertiesDoneBtn.addEventListener('click',()=>{bridge.cancelDrawing();clearSelection()});
+  ui.wallDuplicateBtn?.addEventListener('click',()=>bridge.duplicateWall?.(selection));
   ui.wallPropertyAngle.addEventListener('keydown',event=>{if(event.key==='Enter'&&!ui.wallAngleApplyBtn.disabled){event.preventDefault();ui.wallAngleApplyBtn.click()}});
   ui.wallAngleApplyBtn.addEventListener('click',()=>{
    const wall=findWall(),value=Number(ui.wallPropertyAngle.value.trim().replace(',','.'));
@@ -133,7 +135,7 @@
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')cancelGesture()});
   sceneChanged();
  }
- window.VastuWallTools={attach,sceneChanged,selectWall,clearSelection,constrainDrawingPoint,wallForDisplay,selectedWallId:()=>selection,isDragging:()=>!!gesture,validWall,
+ window.VastuWallTools={attach,sceneChanged,selectWall,clearSelection,constrainDrawingPoint,wallForDisplay,selectedWallId:()=>selection,isDragging:()=>!!gesture,validWall,duplicateWall:id=>bridge?.duplicateWall?.(id||selection),
   beginDrawing(type){clearSelection();if(type==='wall'||type==='direction')clearSel();drawingPreview=null;snapPoint=null},cancelDrawing(){drawingPreview=null;snapPoint=null;sceneChanged()},
   setDrawingPreview(a,b){drawingPreview=a&&b?{a,b,state:state()}:null;sceneChanged()},
   setBaseDirection(a,b){checkpoint(()=>state().wallBaseAngle=G.wallAngle(a,b))}
