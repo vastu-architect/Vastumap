@@ -57,6 +57,9 @@
         <button onclick="hideAllLayers()">Скрыть все слои</button>
         <button onclick="showAllLayers()">Показать все</button>
       </div>
+      <div class="global-plan-follow">
+        <label class="switch-line"><input id="followPlanAll" type="checkbox" checked> Всем объектам следовать за планом при повороте</label>
+      </div>
       <div class="layers-list" id="layersList" aria-label="Слои проекта"></div>
       <details class="measurement-tools" id="measurementTools">
         <summary>Размеры плана</summary>
@@ -189,12 +192,16 @@
       </div>
 
       <div id="planAnchorControls" class="plan-anchor-controls" hidden>
-        <label class="switch-line"><input id="anchorToPlan" type="checkbox"> Следовать за планом при повороте</label>
+        <label class="switch-line"><input id="ignorePlanRotation" type="checkbox"> Отменить следование за планом</label>
+        <label class="switch-line"><input id="lockObjectOnPlan" type="checkbox"> Зафиксировать от случайного перемещения</label>
       </div>
 
       <section class="wall-properties" id="wallProperties" hidden>
         <h3 id="wallPropertyName">Стена</h3>
         <div class="value-row"><label>Длина по плану</label><output id="wallPropertyLength"></output></div>
+        <label for="wallLengthInput">Длина стены, см</label>
+        <div class="wall-length-control"><button id="wallLengthDecreaseBtn" type="button" aria-label="Уменьшить стену на 0,5 см">−0,5</button><input id="wallLengthInput" type="text" inputmode="decimal"><button id="wallLengthIncreaseBtn" type="button" aria-label="Увеличить стену на 0,5 см">+0,5</button></div>
+        <button id="wallLengthApplyBtn" type="button">Применить длину</button>
         <label for="wallPropertyAngle">Угол, °</label>
         <div class="wall-angle-control"><input id="wallPropertyAngle" type="text" inputmode="decimal"><button id="wallAngleApplyBtn" type="button">Применить</button></div>
         <p class="hint">0° — вправо, 90° — вниз. Для изменения угла включите «Свободный угол».</p>
@@ -242,7 +249,7 @@
 
       <section class="property-group active" data-properties="grid">
         <p class="hint">Передвигайте сетку на плане. Для изменения размера и вращения включите «Размер и поворот».</p>
-        <label class="switch-line"><input type="checkbox" id="lockGrid"> Зафиксировать слой</label>
+        <label class="switch-line" hidden><input type="checkbox" id="lockGrid"> Зафиксировать слой</label>
         <div class="value-row"><label>Поворот</label><span class="value"><span id="gridDeg">0</span>&deg;</span></div>
         <div class="step-control"><button onclick="stepGrid(-1)">-1&deg;</button><input type="number" value="0" id="gridRot"><button onclick="stepGrid(1)">+1&deg;</button></div>
         <div class="value-row"><label>Прозрачность</label><span class="value"><span id="gridOpTxt">62</span>%</span></div>
@@ -271,7 +278,7 @@
 
       <section class="property-group" data-properties="purusha">
         <div class="purusha-preview"><img src="purusha-grid.jpg" alt="Пуруша-мандала"></div>
-        <label class="switch-line"><input type="checkbox" id="lockPurusha"> Зафиксировать слой</label>
+        <label class="switch-line" hidden><input type="checkbox" id="lockPurusha"> Зафиксировать слой</label>
         <div class="value-row"><label>Прозрачность</label><span class="value"><span id="purushaOpTxt">100</span>%</span></div>
         <input type="range" min="0" max="100" value="100" id="purushaOp">
         <div class="value-row"><label>Поворот</label><span class="value"><span id="purushaRotTxt">0</span>&deg;</span></div>
@@ -285,7 +292,7 @@
       </section>
 
       <section class="property-group" data-properties="axis">
-        <label class="switch-line"><input type="checkbox" id="lockAxes"> Зафиксировать слой</label>
+        <label class="switch-line" hidden><input type="checkbox" id="lockAxes"> Зафиксировать слой</label>
         <label>Брахмастан
           <select id="axisTargetGrid"></select>
         </label>
@@ -300,7 +307,7 @@
 
       <section class="property-group" data-properties="overlay">
         <p class="hint">Дополнительное изображение можно использовать для мебели, схем или пометок.</p>
-        <label class="switch-line"><input type="checkbox" id="lockOverlay"> Зафиксировать слой</label>
+        <label class="switch-line" hidden><input type="checkbox" id="lockOverlay"> Зафиксировать слой</label>
         <div class="value-row"><label>Размер</label><span class="value"><span id="overlaySizeTxt">420</span> px</span></div>
         <input type="range" min="50" max="1400" value="420" id="overlaySize">
         <div class="value-row"><label>Прозрачность</label><span class="value"><span id="overlayOpTxt">100</span>%</span></div>
@@ -357,7 +364,7 @@
           </div>
         </div>
         <button class="full-action duplicate-action correction-duplicate-action" onclick="duplicateCorrection()">Дублировать объект</button>
-        <label class="switch-line"><input type="checkbox" id="lockCorrection"> Зафиксировать объект</label>
+        <label class="switch-line" hidden><input type="checkbox" id="lockCorrection"> Зафиксировать объект</label>
         <div class="caption-settings">
           <label class="switch-line"><input type="checkbox" id="correctionShowCaption" checked> Показывать подпись объекта</label>
           <label>Текст подписи<input type="text" id="correctionCaptionText" placeholder="Название объекта"></label>
@@ -437,6 +444,7 @@
   <script src="export-assets.js" defer></script>
   <script src="script.js" defer></script>
   <script src="plan-anchor.js" defer></script>
+  <script src="layer-controls.js" defer></script>
   <script src="object-interaction.js" defer></script>
   <script src="brahmasthan.js" defer></script>
   <script src="wall-tools.js" defer></script>

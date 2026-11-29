@@ -1,7 +1,7 @@
 let sel=null,selType="",gridCounter=0,labelCounter=0,footnoteCounter=0,stickerCounter=0,axisCounter=0,overlayCounter=0,purushaCounter=0,correctionCounter=0,captionGroupCounter=0,correctionGroups={},planData="",lastPlanRot=0,drag=null,zoomLevel=1,historyStack=[],redoStack=[],isRestoring=false,projectBaseName="vastu-project",exportBaseName="vastu-map";
 const canvas=document.getElementById("canvas"),plan=document.getElementById("planImage");
 plan.dataset.visible="true";
-const PROJECT_VERSION="4.7";
+const PROJECT_VERSION="4.8";
 const AUTOSAVE_KEY="vastu-studio-autosave-v1";
 let planDataRefCounter=0;
 let autosaveTimer=null,autosavePaused=false,recoveryPending=false;
@@ -193,22 +193,42 @@ function sceneObjectSize(el){
 function sceneObjectCenter(el){const size=sceneObjectSize(el);return{x:num(parseFloat(el.style.left),0)+size.width/2,y:num(parseFloat(el.style.top),0)+size.height/2}}
 function placeObjectCenter(el,center){const size=sceneObjectSize(el);el.style.left=(center.x-size.width/2)+"px";el.style.top=(center.y-size.height/2)+"px"}
 function preserveObjectCenter(el,action){const center=sceneObjectCenter(el);action();placeObjectCenter(el,center);if(el.matches(".correction-object"))updateCorrectionCaptionPosition(el)}
+function followsPlan(el){
+ const mode=MeasurementState.get().followPlanAll;
+ return !!el&&el.dataset.ignorePlanRotation!=="true"&&(mode===null?el.dataset.followPlan==="true":mode!==false);
+}
+function readableTextAngle(angle){return MeasurementGeometry.readableAngle?MeasurementGeometry.readableAngle(angle):((angle+90)%180+180)%180-90}
+function updateGridReadableText(grid){
+ const angle=num(grid.dataset.rot,0),difference=Math.abs(readableTextAngle(angle)-angle)%360,flip=difference>90?180:0;
+ grid.querySelectorAll('.cell input').forEach(input=>input.style.transform=flip?'rotate(180deg)':'');
+}
 function initializePlanAttachment(el,data,type){
  const legacy=(type==="grid"||type==="axis")&&(data.locked===true||data.locked==="true");
  el.dataset.followPlan=String(data.followPlan===undefined?legacy:data.followPlan===true);
+ el.dataset.ignorePlanRotation=String(data.ignorePlanRotation===true);
+ el.dataset.locked=String(data.locked===true||data.locked==="true");el.classList.toggle('locked',el.dataset.locked==='true');
  if(type==="footnote"||type==="sticker"){el.dataset.rotation=num(data.rotation,0);el.style.transform=`rotate(${el.dataset.rotation}deg)`}
 }
 function rotatePlanObjects(delta){
  if(!delta)return;
- canvas.querySelectorAll(".vastu-grid,.purusha-grid,.axis-group,.overlay-wrap,.correction-object,.text-label,.footnote,.sticker").forEach(el=>{
-  if(el.dataset.followPlan!=="true")return;
-  const center=sceneObjectCenter(el),next=MeasurementGeometry.rotate(center,{x:800,y:600},delta),key=el.matches(".vastu-grid,.text-label")?"rot":"rotation";
-  el.dataset[key]=nd(num(el.dataset[key],0)+delta);el.style.transform=`rotate(${el.dataset[key]}deg)`;placeObjectCenter(el,next);
+ const objects=[...canvas.querySelectorAll(".vastu-grid,.purusha-grid,.axis-group,.overlay-wrap,.correction-object,.text-label,.footnote,.sticker")].filter(followsPlan).map(el=>({el,center:sceneObjectCenter(el)}));
+ const captionGroups=new Set();
+ canvas.querySelectorAll('.correction-object[data-caption-group]').forEach(el=>{
+  const group=el.dataset.captionGroup;if(!group||captionGroups.has(group))return;captionGroups.add(group);
+  const members=correctionCaptionGroupMembers(el),visible=members.filter(correctionCaptionIsVisible),host=visible.find(member=>member.dataset.captionHost==='true')||visible[0]||members.find(member=>member.dataset.captionHost==='true')||members[0];
+  const target=correctionCaptionGroupTarget(members,host);
+  if(followsPlan(host))setCorrectionCaptionGroupTarget(members,MeasurementGeometry.rotate(target,{x:800,y:600},delta));
+ });
+ objects.forEach(({el,center})=>{
+  const next=MeasurementGeometry.rotate(center,{x:800,y:600},delta),key=el.matches(".vastu-grid,.text-label")?"rot":"rotation";
+  const rotation=num(el.dataset[key],0)+delta;
+  el.dataset[key]=el.matches('.text-label,.footnote')?readableTextAngle(rotation):nd(rotation);el.style.transform=`rotate(${el.dataset[key]}deg)`;placeObjectCenter(el,next);
+  if(el.matches('.vastu-grid'))updateGridReadableText(el);
   if(el.matches(".correction-object")){
-   if(el.dataset.captionTargetX!==undefined&&el.dataset.captionTargetY!==undefined){const p=MeasurementGeometry.rotate({x:num(el.dataset.captionTargetX,0),y:num(el.dataset.captionTargetY,0)},{x:800,y:600},delta);el.dataset.captionTargetX=p.x;el.dataset.captionTargetY=p.y}
-   updateCorrectionCaptionPosition(el);
+   el.dataset.captionRotation=nd(num(el.dataset.captionRotation,0)+delta);
   }
  });
+ refreshAllCorrectionCaptionGroups();
  if(sel){if(selType==="grid")updGridPanel();else if(selType==="axis")updAxisPanel();else if(selType==="correction")updCorrectionPanel();else if(selType==="purusha")updPurushaPanel();else if(selType==="overlay")updOverlayPanel();else if(selType==="label")updLabelPanel()}
 }
 function setPlanRot(v){
@@ -224,6 +244,7 @@ function setPlanRot(v){
 function stepPlan(x){pushHistory();setPlanRot((+planRot.value||0)+x)}
 function updateGridTypography(grid){
  if(!grid)return 15;
+ updateGridReadableText(grid);
  const width=parseFloat(grid.style.width)||grid.offsetWidth||480;
  const padding=width<230?2:width<360?4:6;
  const sample=grid.querySelector(".cell input");
@@ -264,7 +285,7 @@ function addGrid(d={}){
  (d.directions??names).forEach((t,i)=>{
   const c=document.createElement("div"),inp=document.createElement("input");
   c.className="cell p"+(i+1);c.style.opacity=g.dataset.op/100;
-  inp.value=t;inp.onfocus=()=>pushHistory();inp.oninput=()=>{updateGridTypography(g);buildInputs()};
+  inp.value=t;inp.readOnly=g.dataset.locked==='true';inp.onfocus=()=>{if(g.dataset.locked!=='true')pushHistory()};inp.oninput=()=>{if(g.dataset.locked==='true')return;updateGridTypography(g);buildInputs()};
   c.appendChild(inp);g.appendChild(c);
  });
  ["nw","n","ne","e","se","s","sw","w"].forEach(p=>{const h=document.createElement("div");h.className="handle "+p;h.onmousedown=startResize;h.ontouchstart=startResize;g.appendChild(h)});
@@ -325,6 +346,7 @@ if(typeof gridHeight!=="undefined"){
 }
 function autoDirections(){
  if(selType!="grid"){alert("Сначала выбери сетку кликом");return;}
+ if(sel.dataset.locked==='true')return;
  pushHistory();
  const presets={
   "0":["Север","Северо-Восток","Восток","Северо-Запад","Брахмастан","Юго-Восток","Запад","Юго-Запад","Юг"],
@@ -343,7 +365,7 @@ function autoDirections(){
  inputs.forEach((input,index)=>input.value=arr[index]);
  buildInputs();
 }
-function buildInputs(){directionInputs.innerHTML="";if(selType!="grid")return;updateGridTypography(sel);sel.querySelectorAll(".cell input").forEach((inp,i)=>{let d=document.createElement("div");d.className="control";d.style.marginBottom="7px";d.innerHTML='<label>Ячейка '+(i+1)+'</label>';let ed=document.createElement("input");ed.value=inp.value;ed.onfocus=()=>pushHistory();ed.oninput=()=>{inp.value=ed.value;updateGridTypography(sel)};d.appendChild(ed);directionInputs.appendChild(d)})}
+function buildInputs(){directionInputs.innerHTML="";if(selType!="grid")return;updateGridTypography(sel);sel.querySelectorAll(".cell input").forEach((inp,i)=>{let d=document.createElement("div");d.className="control";d.style.marginBottom="7px";d.innerHTML='<label>Ячейка '+(i+1)+'</label>';let ed=document.createElement("input");ed.value=inp.value;ed.disabled=sel.dataset.locked==='true';ed.onfocus=()=>pushHistory();ed.oninput=()=>{if(sel.dataset.locked==='true')return;inp.value=ed.value;updateGridTypography(sel)};d.appendChild(ed);directionInputs.appendChild(d)})}
 function point(e){const p=e.touches?.[0]??e;const r=canvas.getBoundingClientRect();return{x:(p.clientX-r.left)/zoomLevel,y:(p.clientY-r.top)/zoomLevel}}function bind(){document.addEventListener("mousemove",move);document.addEventListener("mouseup",stop);document.addEventListener("touchmove",move,{passive:false});document.addEventListener("touchend",stop);document.addEventListener("touchcancel",stop);document.addEventListener("pointercancel",stop);window.addEventListener("blur",stop)}
 function startDrag(e){
  if(e.target.classList.contains("handle")||e.target.classList.contains("rotate-handle")||e.target.tagName==="INPUT")return;
@@ -693,7 +715,7 @@ function correctionArt(data){
 }
 function isMeasuredCorrection(def){return def.measurable!==false&&def.weight!==undefined}
 function correctionState(el){
- return {followPlan:el.dataset.followPlan==="true",category:el.dataset.category,item:el.dataset.item,left:parseFloat(el.style.left),top:parseFloat(el.style.top),width:num(el.dataset.width,80),height:num(el.dataset.height,80),rotation:num(el.dataset.rotation,0),opacity:num(el.dataset.opacity,100),locked:el.dataset.locked||"false",visible:isLayerVisible(el),keepRatio:el.dataset.keepRatio!=="false",weight:num(el.dataset.weight,0),unit:el.dataset.unit||"г",showWeight:el.dataset.showWeight!=="false",showCaption:el.dataset.showCaption!=="false",caption:el.dataset.caption||"",captionDx:num(el.dataset.captionDx,0),captionDy:num(el.dataset.captionDy,0),captionRotation:num(el.dataset.captionRotation,0),captionGroup:el.dataset.captionGroup||"",captionHost:el.dataset.captionHost==="true",captionTargetX:num(el.dataset.captionTargetX,null),captionTargetY:num(el.dataset.captionTargetY,null),material:el.dataset.material||"",shape:el.dataset.shape||"",quantity:num(el.dataset.quantity,1),arrangement:el.dataset.arrangement||"compact"};
+ return {followPlan:el.dataset.followPlan==="true",ignorePlanRotation:el.dataset.ignorePlanRotation==='true',category:el.dataset.category,item:el.dataset.item,left:parseFloat(el.style.left),top:parseFloat(el.style.top),width:num(el.dataset.width,80),height:num(el.dataset.height,80),rotation:num(el.dataset.rotation,0),opacity:num(el.dataset.opacity,100),locked:el.dataset.locked||"false",visible:isLayerVisible(el),keepRatio:el.dataset.keepRatio!=="false",weight:num(el.dataset.weight,0),unit:el.dataset.unit||"г",showWeight:el.dataset.showWeight!=="false",showCaption:el.dataset.showCaption!=="false",caption:el.dataset.caption||"",captionDx:num(el.dataset.captionDx,0),captionDy:num(el.dataset.captionDy,0),captionRotation:num(el.dataset.captionRotation,0),captionGroup:el.dataset.captionGroup||"",captionHost:el.dataset.captionHost==="true",captionTargetX:num(el.dataset.captionTargetX,null),captionTargetY:num(el.dataset.captionTargetY,null),material:el.dataset.material||"",shape:el.dataset.shape||"",quantity:num(el.dataset.quantity,1),arrangement:el.dataset.arrangement||"compact"};
 }
 function applyCorrectionGroup(el){
  const group=correctionGroups[el.dataset.category]||{visible:true,opacity:100};
@@ -819,7 +841,7 @@ function updateSingleCorrectionCaptionPosition(el){
  caption.hidden=!correctionCaptionIsVisible(el);
  const width=num(el.dataset.width,el.offsetWidth||80),height=num(el.dataset.height,el.offsetHeight||80);
  const dx=num(el.dataset.captionDx,0),dy=num(el.dataset.captionDy,0);
- const captionRotation=num(el.dataset.captionRotation,0)-num(el.dataset.rotation,0);
+ const captionRotation=readableTextAngle(num(el.dataset.captionRotation,0))-num(el.dataset.rotation,0);
  caption.style.transform=`translateX(calc(-50% + ${dx}px)) translateY(${dy}px) rotate(${captionRotation}deg)`;
  link.setAttribute("width",width);
  link.setAttribute("height",height);
@@ -844,7 +866,7 @@ function refreshCorrectionCaptionGroup(el){
   const width=num(member.dataset.width,member.offsetWidth||80),height=num(member.dataset.height,member.offsetHeight||80);
   const local=correctionWorldToLocal(member,target.x,target.y);
   const dx=local.x-width/2,dy=local.y-height-7-(caption.offsetHeight||22)/2;
-  const captionRotation=num(member.dataset.captionRotation,0)-num(member.dataset.rotation,0);
+  const captionRotation=readableTextAngle(num(member.dataset.captionRotation,0))-num(member.dataset.rotation,0);
   caption.style.transform=`translateX(calc(-50% + ${dx}px)) translateY(${dy}px) rotate(${captionRotation}deg)`;
   caption.hidden=member!==host;
   line.setAttribute("x1",width/2);line.setAttribute("y1",height/2);line.setAttribute("x2",local.x);line.setAttribute("y2",local.y);
@@ -1071,12 +1093,12 @@ correctionQuantity.onchange=e=>{if(selType!=="correction")return;pushHistory();s
 correctionArrangement.onchange=e=>{if(selType!=="correction")return;pushHistory();sel.dataset.arrangement=e.target.value;updateCorrectionArt(sel);updCorrectionPanel();refreshLayers()};
 if(typeof correctionStoneQuantity!=="undefined")correctionStoneQuantity.onchange=e=>{if(selType!=="correction")return;pushHistory();sel.dataset.quantity=e.target.value;updateCorrectionArt(sel);updCorrectionPanel();refreshLayers()};
 function addTextLabel(d={}){if(!isRestoring && Object.keys(d).length===0) pushHistory();labelCounter++;let l=document.createElement("div");l.className="text-label";l.dataset.rot=d.rotation??0;l.dataset.fs=d.fontSize??22;l.dataset.visible=d.visible===false||d.visible==="false"?"false":"true";l.innerText=d.text??"Надпись";const place=defaultPlacement(120,38,labelCounter-1);l.style.left=(d.left??place.left)+"px";l.style.top=(d.top??place.top)+"px";l.style.fontSize=l.dataset.fs+"px";l.style.transform=`rotate(${l.dataset.rot}deg)`;initializePlanAttachment(l,d,"label");prepGeneric(l,"label");canvas.appendChild(l);applyLayerVisibility(l,"label");select(l,"label");updLabelPanel()}
-function duplicateTextLabel(){if(selType!=="label")return;pushHistory();addTextLabel({left:parseFloat(sel.style.left)+24,top:parseFloat(sel.style.top)+24,text:sel.innerText,rotation:num(sel.dataset.rot,0),fontSize:num(sel.dataset.fs,22),visible:isLayerVisible(sel),followPlan:sel.dataset.followPlan==="true"})}
+function duplicateTextLabel(){if(selType!=="label")return;pushHistory();addTextLabel({left:parseFloat(sel.style.left)+24,top:parseFloat(sel.style.top)+24,text:sel.innerText,rotation:num(sel.dataset.rot,0),fontSize:num(sel.dataset.fs,22),visible:isLayerVisible(sel),followPlan:sel.dataset.followPlan==="true",ignorePlanRotation:sel.dataset.ignorePlanRotation==='true',locked:sel.dataset.locked==='true'})}
 function updLabelPanel(){if(selType!="label")return;labelText.value=sel.innerText;fontSize.value=sel.dataset.fs;fontTxt.innerText=sel.dataset.fs;labelRot.value=fmtDeg(sel.dataset.rot||0);labelDeg.innerText=labelRot.value}
 labelText.onfocus=()=>pushHistory();labelText.oninput=e=>{if(selType=="label")sel.innerText=e.target.value||" "};fontSize.onfocus=()=>pushHistory();fontSize.oninput=e=>{if(selType=="label"){sel.dataset.fs=e.target.value;sel.style.fontSize=e.target.value+"px";fontTxt.innerText=e.target.value}};labelRot.onfocus=()=>pushHistory();labelRot.oninput=e=>{if(selType=="label"){const rot=nd(e.target.value);sel.dataset.rot=rot;sel.style.transform=`rotate(${rot}deg)`;labelDeg.innerText=fmtDeg(rot)}}
 function clamp(v,min,max){return Math.max(min,Math.min(max,v))}
 function footnoteState(el){
- return {followPlan:el.dataset.followPlan==="true",rotation:num(el.dataset.rotation,0),left:parseFloat(el.style.left),top:parseFloat(el.style.top),width:num(el.dataset.width,240),height:num(el.dataset.height,160),title:el.dataset.title||"Сноска "+(el.dataset.index||""),text:el.dataset.text||"",fontSize:num(el.dataset.fontSize,14),format:el.dataset.format||"paragraphs",visible:isLayerVisible(el)};
+ return {followPlan:el.dataset.followPlan==="true",ignorePlanRotation:el.dataset.ignorePlanRotation==='true',locked:el.dataset.locked==='true',rotation:num(el.dataset.rotation,0),left:parseFloat(el.style.left),top:parseFloat(el.style.top),width:num(el.dataset.width,240),height:num(el.dataset.height,160),title:el.dataset.title||"Сноска "+(el.dataset.index||""),text:el.dataset.text||"",fontSize:num(el.dataset.fontSize,14),format:el.dataset.format||"paragraphs",visible:isLayerVisible(el)};
 }
 function formattedFootnoteHTML(text,format){
  const raw=String(text||"").trim();
@@ -1148,7 +1170,7 @@ function updFootnotePanel(){
  footnoteWidth.value=Math.round(data.width);footnoteHeight.value=Math.round(data.height);
 }
 function updateFootnoteDimensions(width,height){
- if(selType!=="footnote")return;
+ if(selType!=="footnote"||sel.dataset.locked==='true')return;
  sel.dataset.width=clamp(num(width,240),120,900);
  sel.dataset.height=clamp(num(height,160),80,700);
  updateFootnote(sel);updFootnotePanel();
@@ -1212,11 +1234,11 @@ function addSticker(color,d={}){
  s.style.left=(d.left??Math.round(anchor.x-size/2+offset.x))+"px";s.style.top=(d.top??Math.round(anchor.y-size/2+offset.y))+"px";s.style.fontSize=size+"px";
  initializePlanAttachment(s,d,"sticker");prepGeneric(s,"sticker");canvas.appendChild(s);applyLayerVisibility(s,"sticker");select(s,"sticker");
 }
-function resizeSticker(n){if(selType!="sticker")return;pushHistory();let sz=Math.max(12,(+sel.dataset.size||38)+n*4);sel.dataset.size=sz;sel.style.fontSize=sz+"px"}
+function resizeSticker(n){if(selType!="sticker"||sel.dataset.locked==='true')return;pushHistory();let sz=Math.max(12,(+sel.dataset.size||38)+n*4);sel.dataset.size=sz;sel.style.fontSize=sz+"px"}
 function duplicateSticker(){
  if(selType!="sticker")return;
  pushHistory();
- addSticker(sel.dataset.color,{left:parseFloat(sel.style.left)+24,top:parseFloat(sel.style.top)+24,color:sel.dataset.color,size:num(sel.dataset.size,38),rotation:num(sel.dataset.rotation,0),followPlan:sel.dataset.followPlan==="true",visible:true});
+ addSticker(sel.dataset.color,{left:parseFloat(sel.style.left)+24,top:parseFloat(sel.style.top)+24,color:sel.dataset.color,size:num(sel.dataset.size,38),rotation:num(sel.dataset.rotation,0),followPlan:sel.dataset.followPlan==="true",ignorePlanRotation:sel.dataset.ignorePlanRotation==='true',locked:sel.dataset.locked==='true',visible:true});
 }
 const MAX_AXIS_GROUPS=2;
 function currentAxis(){return selType==="axis"?sel:null}
@@ -1447,7 +1469,7 @@ function collect(options={}){
  const objects={grids,labels,footnotes,stickers,axes,overlays,purushas,corrections};
  Object.entries(measurementObjectSelectors).forEach(([key,selector])=>{
   [...canvas.querySelectorAll(selector)].forEach((el,index)=>{
-   const item=objects[key][index];item.measurementId=ensureMeasurementObjectId(el);item.followPlan=el.dataset.followPlan==="true";
+   const item=objects[key][index];item.measurementId=ensureMeasurementObjectId(el);item.followPlan=el.dataset.followPlan==="true";item.ignorePlanRotation=el.dataset.ignorePlanRotation==='true';item.locked=el.dataset.locked||'false';
    if(key==="labels"||key==="stickers"){const size=sceneObjectSize(el);item.width=size.width;item.height=size.height;if(key==="stickers")item.rotation=num(el.dataset.rotation,0)}
   });
  });
@@ -1539,6 +1561,7 @@ function listFromProject(project,key){
 function projectItem(value,path,dimensions={}){
  const item={...projectRecord(value,path)};
  if(item.followPlan!==undefined&&typeof item.followPlan!=="boolean")projectFormatError(path+".followPlan","ожидается логическое значение");
+ if(item.ignorePlanRotation!==undefined&&typeof item.ignorePlanRotation!=="boolean")projectFormatError(path+".ignorePlanRotation","ожидается логическое значение");
  ["left","top","rotation","captionDx","captionDy","captionRotation"].forEach(key=>{
   if(item[key]!==undefined)item[key]=projectNumber(item[key],path+"."+key);
  });
@@ -1583,6 +1606,7 @@ function migrateProject(value){
   measurementIds.add(id);
  }));
  p.measurements=MeasurementState.normalize(project.measurements);
+ if((!version||Number(version[1])<4||(Number(version[1])===4&&Number(version[2])<8))&&!Object.hasOwn(project.measurements||{},'followPlanAll'))p.measurements.followPlanAll=null;
  if(p.axes.length>MAX_AXIS_GROUPS)projectFormatError("axes","допустимо не более двух наборов осей");
  const gridIds=new Set();
  p.grids.forEach((grid,index)=>{
@@ -1906,7 +1930,7 @@ function layoutExportCorrectionLabels(p){
    const box=correctionExportCenteredBox(target,metrics);
    const hostGroup=(p.correctionGroups||{})[host.category]||{opacity:100};
    placed.push(box);
-   labels.push({...box,text,anchors:members.map(correctionExportAnchor),rotation:num(host.captionRotation,0),opacity:num(host.opacity,100)*num(hostGroup.opacity,100)/10000});
+   labels.push({...box,text,anchors:members.map(correctionExportAnchor),rotation:readableTextAngle(num(host.captionRotation,0)),opacity:num(host.opacity,100)*num(hostGroup.opacity,100)/10000});
    return;
   }
   const group=(p.correctionGroups||{})[o.category]||{visible:true,opacity:100};
@@ -1919,7 +1943,7 @@ function layoutExportCorrectionLabels(p){
    ?correctionExportCenteredBox(manualCenter,metrics)
    :placeExportLabel({x:o.left,y:o.top,width:o.width,height:o.height},metrics,placed);
   placed.push(box);
-  labels.push({...box,text,anchors:[correctionExportAnchor(o)],rotation:num(o.captionRotation,0),opacity:num(o.opacity,100)*num(group.opacity,100)/10000});
+  labels.push({...box,text,anchors:[correctionExportAnchor(o)],rotation:readableTextAngle(num(o.captionRotation,0)),opacity:num(o.opacity,100)*num(group.opacity,100)/10000});
  });
  return labels;
 }
@@ -2069,7 +2093,8 @@ async function buildSVG(){
   svg+=`<g transform="rotate(${g.rotation} ${cx} ${cy})">`;
   for(let r=0;r<3;r++)for(let c=0;c<3;c++){
    const i=r*3+c;
-   svg+=`<rect x="${g.left+c*cw}" y="${g.top+r*ch}" width="${cw}" height="${ch}" fill="${cols[i]}" opacity="${g.opacity/100}" stroke="black"/><text x="${g.left+c*cw+cw/2}" y="${g.top+r*ch+ch/2}" font-size="${fontSize}" font-weight="600" text-anchor="middle" dominant-baseline="middle">${esc(g.directions[i]||"")}</text>`;
+   const tx=g.left+c*cw+cw/2,ty=g.top+r*ch+ch/2,flip=Math.abs(readableTextAngle(g.rotation)-g.rotation)%360>90?180:0;
+   svg+=`<rect x="${g.left+c*cw}" y="${g.top+r*ch}" width="${cw}" height="${ch}" fill="${cols[i]}" opacity="${g.opacity/100}" stroke="black"/><text x="${tx}" y="${ty}" transform="rotate(${flip} ${tx} ${ty})" font-size="${fontSize}" font-weight="600" text-anchor="middle" dominant-baseline="middle">${esc(g.directions[i]||"")}</text>`;
   }
   svg+=`</g>`;
  });
@@ -2142,12 +2167,6 @@ function refreshLayers(){
   detail.innerText=layer.detail;
   copy.append(name,detail);
   button.append(dot,copy);
-  if(layer.el.dataset&&layer.el.dataset.locked==="true"){
-   const locked=document.createElement("span");
-   locked.className="layer-lock";
-   locked.innerText="lock";
-   button.appendChild(locked);
-  }
   if(layer.hidden){
    const hidden=document.createElement("span");
    hidden.className="layer-hidden";
@@ -2168,7 +2187,9 @@ function refreshLayers(){
   };
   visibility.onclick=toggleVisibility;
   visibility.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){toggleVisibility(e);}};
-  button.appendChild(visibility);
+  const actions=document.createElement('span');actions.className='layer-actions';
+  if(layer.type!=='plan')window.VastuLayerControls?.appendActions(actions,layer.el);
+  actions.appendChild(visibility);button.appendChild(actions);
   button.onclick=()=>layer.type==="plan"?selectPlan():select(layer.el,layer.type);
   list.appendChild(button);
  });

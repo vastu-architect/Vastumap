@@ -55,7 +55,7 @@
   });
  }
  function defaults(){
-  return{version:1,calibration:null,calibrationChecks:[],walls:[],rooms:[],activeRoomId:"",objects:{},brahmasthans:{},ruler:{visible:false,a:{x:500,y:600},b:{x:1100,y:600}},wallFreeAngle:false,wallSnap:true,wallBaseAngle:0,visible:true,showWalls:true,showObjects:true,showSectors:true,showCenter:false,showLabels:false,showGrid:false,gridStepCm:25,export:false,activeGridId:""};
+  return{version:1,calibration:null,calibrationChecks:[],walls:[],rooms:[],activeRoomId:"",objects:{},brahmasthans:{},ruler:{visible:false,a:{x:500,y:600},b:{x:1100,y:600}},wallFreeAngle:false,wallSnap:true,wallBaseAngle:0,followPlanAll:true,visible:true,showWalls:true,showObjects:true,showSectors:true,showCenter:false,showLabels:false,showGrid:false,gridStepCm:25,export:false,activeGridId:""};
  }
  function normalize(data){
   if(data===undefined)return defaults();
@@ -125,6 +125,8 @@
    });
   }
   ["visible","showWalls","showObjects","showSectors","showCenter","showLabels","showGrid","wallFreeAngle","wallSnap","export"].forEach(key=>{if(own(source,key))result[key]=bool(source[key],key)});
+  // null keeps imported per-object choices until the user first sets the master switch.
+  if(own(source,"followPlanAll"))result.followPlanAll=source.followPlanAll===null?null:bool(source.followPlanAll,"followPlanAll");
   if(own(source,"wallBaseAngle"))result.wallBaseAngle=number(source.wallBaseAngle,"wallBaseAngle",{min:-360,max:360});
   if(own(source,"gridStepCm"))result.gridStepCm=number(source.gridStepCm,"gridStepCm",{positive:true,max:MAX_LENGTH_CM});
   if(own(source,"activeGridId"))result.activeGridId=id(source.activeGridId,"activeGridId",{empty:true});
