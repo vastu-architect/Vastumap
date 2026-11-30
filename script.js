@@ -1,7 +1,7 @@
 let sel=null,selType="",gridCounter=0,labelCounter=0,footnoteCounter=0,stickerCounter=0,axisCounter=0,overlayCounter=0,purushaCounter=0,correctionCounter=0,captionGroupCounter=0,correctionGroups={},planData="",lastPlanRot=0,drag=null,zoomLevel=1,historyStack=[],redoStack=[],isRestoring=false,projectBaseName="vastu-project",exportBaseName="vastu-map";
 const canvas=document.getElementById("canvas"),plan=document.getElementById("planImage");
 plan.dataset.visible="true";
-const PROJECT_VERSION="4.8";
+const PROJECT_VERSION="4.9";
 const AUTOSAVE_KEY="vastu-studio-autosave-v1";
 let planDataRefCounter=0;
 let autosaveTimer=null,autosavePaused=false,recoveryPending=false;
@@ -199,8 +199,8 @@ function followsPlan(el){
 }
 function readableTextAngle(angle){return MeasurementGeometry.readableAngle?MeasurementGeometry.readableAngle(angle):((angle+90)%180+180)%180-90}
 function updateGridReadableText(grid){
- const angle=num(grid.dataset.rot,0),difference=Math.abs(readableTextAngle(angle)-angle)%360,flip=difference>90?180:0;
- grid.querySelectorAll('.cell input').forEach(input=>input.style.transform=flip?'rotate(180deg)':'');
+ const angle=-num(grid.dataset.rot,0);
+ grid.querySelectorAll('.cell input').forEach(input=>input.style.transform=angle?`rotate(${angle}deg)`:'');
 }
 function initializePlanAttachment(el,data,type){
  const legacy=(type==="grid"||type==="axis")&&(data.locked===true||data.locked==="true");
@@ -222,10 +222,10 @@ function rotatePlanObjects(delta){
  objects.forEach(({el,center})=>{
   const next=MeasurementGeometry.rotate(center,{x:800,y:600},delta),key=el.matches(".vastu-grid,.text-label")?"rot":"rotation";
   const rotation=num(el.dataset[key],0)+delta;
-  el.dataset[key]=el.matches('.text-label,.footnote')?readableTextAngle(rotation):nd(rotation);el.style.transform=`rotate(${el.dataset[key]}deg)`;placeObjectCenter(el,next);
+  el.dataset[key]=el.matches('.text-label,.footnote')?0:nd(rotation);el.style.transform=`rotate(${el.dataset[key]}deg)`;placeObjectCenter(el,next);
   if(el.matches('.vastu-grid'))updateGridReadableText(el);
   if(el.matches(".correction-object")){
-   el.dataset.captionRotation=nd(num(el.dataset.captionRotation,0)+delta);
+   el.dataset.captionRotation=0;
   }
  });
  refreshAllCorrectionCaptionGroups();
@@ -246,19 +246,23 @@ function updateGridTypography(grid){
  if(!grid)return 15;
  updateGridReadableText(grid);
  const width=parseFloat(grid.style.width)||grid.offsetWidth||480;
+ const height=parseFloat(grid.style.height)||grid.offsetHeight||480;
  const padding=width<230?2:width<360?4:6;
  const sample=grid.querySelector(".cell input");
- const fallbackWidth=(width/3-padding*2-3)*.9;
- const available=Math.max(10,(sample&&sample.clientWidth?sample.clientWidth:fallbackWidth)-8);
+ const availableWidth=Math.max(1,width/3-padding*2-2),availableHeight=Math.max(1,height/3-padding*2-2);
+ const angle=num(grid.dataset.rot,0)*Math.PI/180,cos=Math.abs(Math.cos(angle)),sin=Math.abs(Math.sin(angle));
  const probe=document.createElement("canvas").getContext("2d");
  const family=sample?getComputedStyle(sample).fontFamily:"Arial, sans-serif";
- let size=15;
+ let size=15,textWidth=1;
  const text=[...grid.querySelectorAll(".cell input")].map(input=>input.value||"");
- while(size>3.5){
+ while(true){
   probe.font=`600 ${size}px ${family}`;
-  if(text.every(value=>probe.measureText(value).width<=available))break;
+  textWidth=Math.max(1,...text.map(value=>probe.measureText(value).width))+4;
+  const textHeight=size*1.2;
+  if((textWidth*cos+textHeight*sin<=availableWidth&&textWidth*sin+textHeight*cos<=availableHeight)||size<=3.5)break;
   size-=.5;
  }
+ grid.querySelectorAll('.cell input').forEach(input=>input.style.width=textWidth+'px');
  grid.style.setProperty("--grid-font-size",size+"px");
  grid.style.setProperty("--grid-cell-padding",padding+"px");
  return size;
@@ -982,7 +986,7 @@ function addCorrection(categoryId,itemId,d={}){
  if(!isRestoring&&Object.keys(d).length===0)pushHistory();
  correctionCounter++;
  const wrap=document.createElement("div");
- const width=d.width??def.size??80,ratio=def.aspect??1,height=d.height??Math.round(width/ratio);
+ const width=d.width??(isRestoring?(def.size??80):20),ratio=def.aspect??1,height=d.height??Math.round(width/ratio);
  wrap.className="correction-object";
  wrap.dataset.category=categoryId;wrap.dataset.item=itemId;
  wrap.dataset.width=width;wrap.dataset.height=height;wrap.dataset.rotation=d.rotation??0;wrap.dataset.opacity=d.opacity??100;
@@ -1026,7 +1030,7 @@ function setCorrectionCaptionRotation(value){if(selType!=="correction")return;if
 function stepCorrectionCaptionRot(delta){pushHistory();setCorrectionCaptionRotation(num(correctionCaptionRot.value,0)+delta)}
 function updateCorrectionDimensions(width,height){
  if(selType!=="correction"||sel.dataset.locked==="true")return;
- const w=Math.max(8,Math.min(2000,num(width,80))),h=Math.max(8,Math.min(2000,num(height,80)));
+ const w=Math.max(8,Math.min(2000,num(width,20))),h=Math.max(1,Math.min(2000,num(height,20)));
  sel.dataset.width=w;sel.dataset.height=h;sel.style.width=w+"px";sel.style.height=h+"px";updateCorrectionArt(sel);updCorrectionPanel();
 }
 function duplicateCorrection(){if(selType!=="correction")return;pushHistory();const data=correctionState(sel);data.left+=24;data.top+=24;delete data.captionGroup;delete data.captionHost;delete data.captionTargetX;delete data.captionTargetY;addCorrection(data.category,data.item,data)}
@@ -1041,9 +1045,9 @@ function startCorrectionRot(e){
  drag={type:"correction-rot",el,cx:parseFloat(el.style.left)+el.offsetWidth/2,cy:parseFloat(el.style.top)+el.offsetHeight/2};bind();
 }
 function startCorrectionCaptionDrag(e){
+ if(e.type==="mousedown"&&e.button!==0){e.stopPropagation();return;}
  e.preventDefault();e.stopPropagation();
  const el=e.target.closest(".correction-object");
- if(!window.VastuInteraction?.canTransform(el)){el.onmousedown(e);return;}
  select(el,"correction");
  if(el.dataset.locked==="true")return;
  pushHistory();
@@ -2093,8 +2097,8 @@ async function buildSVG(){
   svg+=`<g transform="rotate(${g.rotation} ${cx} ${cy})">`;
   for(let r=0;r<3;r++)for(let c=0;c<3;c++){
    const i=r*3+c;
-   const tx=g.left+c*cw+cw/2,ty=g.top+r*ch+ch/2,flip=Math.abs(readableTextAngle(g.rotation)-g.rotation)%360>90?180:0;
-   svg+=`<rect x="${g.left+c*cw}" y="${g.top+r*ch}" width="${cw}" height="${ch}" fill="${cols[i]}" opacity="${g.opacity/100}" stroke="black"/><text x="${tx}" y="${ty}" transform="rotate(${flip} ${tx} ${ty})" font-size="${fontSize}" font-weight="600" text-anchor="middle" dominant-baseline="middle">${esc(g.directions[i]||"")}</text>`;
+   const tx=g.left+c*cw+cw/2,ty=g.top+r*ch+ch/2;
+   svg+=`<rect x="${g.left+c*cw}" y="${g.top+r*ch}" width="${cw}" height="${ch}" fill="${cols[i]}" opacity="${g.opacity/100}" stroke="black"/><text x="${tx}" y="${ty}" transform="rotate(${-g.rotation} ${tx} ${ty})" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif" font-size="${fontSize}" font-weight="600" text-anchor="middle" dominant-baseline="middle">${esc(g.directions[i]||"")}</text>`;
   }
   svg+=`</g>`;
  });
@@ -2450,9 +2454,9 @@ function move(e){
      newH=newW/drag.ratio;
    }else{
      if(drag.handle.includes("e"))newW=Math.max(8,drag.w+dx);
-     if(drag.handle.includes("s"))newH=Math.max(8,drag.h+dy);
+     if(drag.handle.includes("s"))newH=Math.max(1,drag.h+dy);
      if(drag.handle.includes("w"))newW=Math.max(8,drag.w-dx);
-     if(drag.handle.includes("n"))newH=Math.max(8,drag.h-dy);
+     if(drag.handle.includes("n"))newH=Math.max(1,drag.h-dy);
    }
    if(drag.handle.includes("w"))newL=drag.l+(drag.w-newW);
    if(drag.handle.includes("n"))newT=drag.t+(drag.h-newH);

@@ -57,9 +57,6 @@
         <button onclick="hideAllLayers()">Скрыть все слои</button>
         <button onclick="showAllLayers()">Показать все</button>
       </div>
-      <div class="global-plan-follow">
-        <label class="switch-line"><input id="followPlanAll" type="checkbox" checked> Всем объектам следовать за планом при повороте</label>
-      </div>
       <div class="layers-list" id="layersList" aria-label="Слои проекта"></div>
       <details class="measurement-tools" id="measurementTools">
         <summary>Размеры плана</summary>
@@ -401,15 +398,18 @@
         <div class="step-control"><button onclick="stepCorrectionRot(-1)">-1&deg;</button><input type="number" min="0" max="360" value="0" id="correctionRot"><button onclick="stepCorrectionRot(1)">+1&deg;</button></div>
         <label class="switch-line"><input type="checkbox" id="correctionKeepRatio" checked> Сохранять пропорции</label>
         <div class="dimension-inputs">
-          <label>Ширина <input type="number" min="8" max="2000" value="80" id="correctionWidth"> px</label>
-          <label>Высота <input type="number" min="8" max="2000" value="80" id="correctionHeight"> px</label>
+          <label>Ширина <input type="number" min="8" max="2000" value="20" id="correctionWidth"> px</label>
+          <label>Высота <input type="number" min="1" max="2000" value="20" id="correctionHeight"> px</label>
         </div>
-        <div class="value-row"><label>Быстрый размер</label><span class="value"><span id="correctionSizeTxt">80</span> px</span></div>
-        <input type="range" min="8" max="600" value="80" id="correctionSize">
+        <div class="value-row"><label>Быстрый размер</label><span class="value"><span id="correctionSizeTxt">20</span> px</span></div>
+        <input type="range" min="8" max="600" value="20" id="correctionSize">
       </section>
 
       <section class="property-group" data-properties="plan">
         <p class="hint">Поверните исходный план и настройте его видимость перед совмещением с сеткой.</p>
+        <div class="global-plan-follow">
+          <label class="switch-line"><input id="followPlanAll" type="checkbox" checked> Всем объектам следовать за планом при повороте</label>
+        </div>
         <div class="value-row"><label>Поворот плана</label><span class="value"><span id="planDegTxt">0</span>&deg;</span></div>
         <div class="step-control"><button onclick="stepPlan(-1)">-1&deg;</button><input type="number" value="0" id="planRot"><button onclick="stepPlan(1)">+1&deg;</button></div>
         <div class="value-row"><label>Прозрачность</label><span class="value"><span id="planOpacityTxt">85</span>%</span></div>

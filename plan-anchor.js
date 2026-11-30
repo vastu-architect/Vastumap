@@ -15,7 +15,7 @@
   const initial=d.centeredResize,dx=p.x-initial.startX,dy=p.y-initial.startY,cos=Math.cos(initial.rotation),sin=Math.sin(initial.rotation),x=dx*cos+dy*sin,y=-dx*sin+dy*cos;
   const sx=d.handle.includes('e')?1:d.handle.includes('w')?-1:0,sy=d.handle.includes('s')?1:d.handle.includes('n')?-1:0;
   const affectsX=/[ew]/.test(d.handle),affectsY=/[ns]/.test(d.handle),isCorrection=d.type==='correction-resize',isOverlay=d.type==='overlay-resize',isFootnote=d.type==='footnote-resize';
-  const minimum=isFootnote?{w:120,h:80}:isCorrection?{w:8,h:8}:isOverlay?{w:50,h:1}:d.type==='resize'?{w:120,h:120}:{w:80,h:80};
+  const minimum=isFootnote?{w:120,h:80}:isCorrection?{w:8,h:1}:isOverlay?{w:50,h:1}:d.type==='resize'?{w:120,h:120}:{w:80,h:80};
   let width=affectsX?Math.max(minimum.w,initial.width+2*sx*x):initial.width,height=affectsY?Math.max(minimum.h,initial.height+2*sy*y):initial.height;
   if(isOverlay||(isCorrection&&d.el.dataset.keepRatio!=='false')){
    let factor=affectsX&&affectsY?Math.max((initial.width+2*sx*x)/initial.width,(initial.height+2*sy*y)/initial.height):affectsX?(initial.width+2*sx*x)/initial.width:(initial.height+2*sy*y)/initial.height;
