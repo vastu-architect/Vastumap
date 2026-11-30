@@ -1,7 +1,7 @@
 let sel=null,selType="",gridCounter=0,labelCounter=0,footnoteCounter=0,stickerCounter=0,axisCounter=0,overlayCounter=0,purushaCounter=0,correctionCounter=0,captionGroupCounter=0,correctionGroups={},planData="",lastPlanRot=0,drag=null,zoomLevel=1,historyStack=[],redoStack=[],isRestoring=false,projectBaseName="vastu-project",exportBaseName="vastu-map";
 const canvas=document.getElementById("canvas"),plan=document.getElementById("planImage");
 plan.dataset.visible="true";
-const PROJECT_VERSION="4.9";
+const PROJECT_VERSION="4.10";
 const AUTOSAVE_KEY="vastu-studio-autosave-v1";
 let planDataRefCounter=0;
 let autosaveTimer=null,autosavePaused=false,recoveryPending=false;
@@ -889,9 +889,28 @@ function refreshAllCorrectionCaptionGroups(){
 function updateCorrectionCaptionPosition(el){
  if(el.dataset.captionGroup)refreshCorrectionCaptionGroup(el);else updateSingleCorrectionCaptionPosition(el);
 }
+function updateCorrectionHitArea(el,data,def){
+ const isSpiral=def.visual==="spiral";
+ el.classList.toggle("spiral-hit-target",isSpiral);
+ let area=el.querySelector(".correction-hit-area");
+ if(!isSpiral){area?.remove();return;}
+ if(!area){
+  area=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  area.classList.add("correction-hit-area");
+  // Match the source image's default SVG aspect ratio inside rectangular objects.
+  area.setAttribute("viewBox","0 0 100 100");
+  area.setAttribute("aria-hidden","true");
+  area.setAttribute("focusable","false");
+  el.appendChild(area);
+ }
+ const layout=correctionSpiralLayout(data.quantity,data.arrangement),left=Math.min(...layout.map(item=>item.x)),top=Math.min(...layout.map(item=>item.y));
+ const right=Math.max(...layout.map(item=>item.x+100*item.s)),bottom=Math.max(...layout.map(item=>item.y+100*item.s));
+ area.innerHTML=`<rect class="spiral-selection-outline" x="${left}" y="${top}" width="${right-left}" height="${bottom-top}" fill="none" pointer-events="none" vector-effect="non-scaling-stroke"/>`+layout.map(item=>`<rect class="spiral-hit-region" x="${item.x}" y="${item.y}" width="${100*item.s}" height="${100*item.s}" fill="transparent" pointer-events="all"/>`).join("");
+}
 function updateCorrectionArt(el){
  const data=correctionState(el),def=correctionDefinition(data.category,data.item),img=el.querySelector("img");
  img.src=correctionArt(data);
+ updateCorrectionHitArea(el,data,def);
  const caption=el.querySelector(".correction-caption");
  caption.innerText=correctionCaptionValue(data,def);
  caption.hidden=!data.showCaption;

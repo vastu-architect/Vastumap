@@ -31,7 +31,7 @@
  }
  function selectWall(id){
   const wall=findWall(id);if(!isShown(wall))return;
-  bridge?.cancelDrawing(false);cancelGesture();clearSel();selection=id;selectionState=state();feedback='';drawingPreview=null;
+  bridge?.cancelDrawing(false);cancelGesture();clearSel();selection=id;selectionState=state();feedback='';drawingPreview=null;suppressClickUntil=performance.now()+500;
   propertyTitle.textContent='Стена';sceneChanged();bridge?.redraw();
  }
  function sceneChanged(){if(frame)return;frame=requestAnimationFrame(()=>{frame=0;render()})}
@@ -133,7 +133,7 @@
    ui.wallPropertyAngle.readOnly=!wall||!state().wallFreeAngle||!!gesture;ui.wallAngleApplyBtn.disabled=!wall||!state().wallFreeAngle||!!gesture;
    ui.wallEditStatus.textContent=feedback||(!wall?'Отметьте вторую точку стены.':!factor?'Передвигайте стену за линию. Для шага 0,5 см задайте масштаб.':state().wallFreeAngle?'Линия — перенос стены, концы — правка. Длина меняется с шагом 0,5 см.':'Линия — перенос стены, концы — правка. Направление сохраняется.');
   }
-  const ratio=scale(),showHits=!bridge.isDrawing()&&!gesture&&!sel&&(bridge.toolsOpen()||!!selection),lines=[];
+  const ratio=scale(),showHits=!bridge.isDrawing()&&!gesture&&(!sel||sel===plan)&&(bridge.toolsOpen()||!!selection),lines=[];
   if(showHits)state().walls.filter(isShown).forEach(w=>{const shown=wallForDisplay(w),a=bridge.toCanvas(shown.a),b=bridge.toCanvas(shown.b);lines.push('<line data-wall-hit="'+escape(w.id)+'" x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" stroke="transparent" stroke-width="'+8/ratio+'" pointer-events="stroke" style="cursor:grab"/>')});
   if(wall&&!bridge.isDrawing()){
    ['a','b'].forEach(side=>{const p=bridge.toCanvas(view[side]);lines.push('<g class="wall-handle" data-wall-id="'+escape(wall.id)+'" data-wall-handle="'+side+'" pointer-events="all"><circle data-wall-handle-hit cx="'+p.x+'" cy="'+p.y+'" r="'+14/ratio+'" fill="transparent"/><circle data-wall-handle-marker cx="'+p.x+'" cy="'+p.y+'" r="'+3/ratio+'" fill="none" stroke="#9c6234" stroke-width="'+1/ratio+'"/><circle cx="'+p.x+'" cy="'+p.y+'" r="'+.65/ratio+'" fill="#9c6234" pointer-events="none"/></g>')});
