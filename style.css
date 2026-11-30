@@ -386,8 +386,8 @@ input[type=number],input:not([type]),#labelText,select{
 
 .layer-visibility:hover{border-color:#b8ccd7;color:var(--blue)}
 .layer-visibility.off{color:#aea89c;background:#f6f4f0;opacity:.7}
-.global-plan-follow{margin:7px 0 10px;padding:9px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.global-plan-follow .switch-line{display:flex;align-items:flex-start;gap:7px;font-size:11px;line-height:1.45}
+.global-plan-follow{margin:0 0 14px;padding:0 0 14px;border-bottom:1px solid var(--line)}
+.global-plan-follow .switch-line{display:flex;align-items:flex-start;gap:7px;font-size:12px;line-height:1.45}
 .global-plan-follow input{flex:none;margin-top:2px}
 .layer-actions{display:flex;align-items:center;gap:3px;flex:none}
 .layer-action{width:23px;height:25px;flex:none;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--muted);cursor:pointer}
@@ -1096,6 +1096,10 @@ input[type=number],input:not([type]),#labelText,select{
 
 .cell input{
   width:94%;
+  min-height:0;
+  padding:0;
+  line-height:1.2;
+  flex-shrink:0;
   border:0;
   background:transparent;
   text-align:center;

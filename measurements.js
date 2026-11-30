@@ -169,7 +169,7 @@
  function line(a,b,color,width=1.5,dash='',attrs=''){return '<line x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" stroke="'+color+'" stroke-width="'+width+'"'+(dash?' stroke-dasharray="'+dash+'"':'')+attrs+'/>'}
  function draftMarker(p){const ratio=sceneScale();return '<g data-wall-draft-marker><circle cx="'+p.x+'" cy="'+p.y+'" r="'+2.5/ratio+'" fill="none" stroke="#9c6234" stroke-width="'+1/ratio+'"/><circle cx="'+p.x+'" cy="'+p.y+'" r="'+.65/ratio+'" fill="#9c6234"/></g>'}
  function wallLabelPoint(wall){return toCanvas({x:(wall.a.x+wall.b.x)/2,y:(wall.a.y+wall.b.y)/2-13})}
- function textAt(p,text,color='#24586a'){const width=textWidth(text),rotation=G.readableAngle(angle());return '<g data-measurement-label-angle="'+rotation+'" transform="rotate('+rotation+' '+p.x+' '+p.y+')"><rect x="'+(p.x-width/2)+'" y="'+(p.y-12)+'" width="'+width+'" height="21" rx="4" fill="white" fill-opacity=".94"/><text x="'+p.x+'" y="'+(p.y+3)+'" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="'+color+'">'+escape(text)+'</text></g>'}
+ function textAt(p,text,color='#24586a'){const width=textWidth(text);return '<g data-measurement-label-angle="0"><rect x="'+(p.x-width/2)+'" y="'+(p.y-12)+'" width="'+width+'" height="21" rx="4" fill="white" fill-opacity=".94"/><text x="'+p.x+'" y="'+(p.y+3)+'" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="'+color+'">'+escape(text)+'</text></g>'}
  function metricGrid(){
   const s=state(),scale=factor(),key=JSON.stringify([s.visible,s.showGrid,s.gridStepCm,s.calibration,angle(),Boolean(planData),plan.naturalWidth,plan.naturalHeight]);
   if(gridCache?.key===key)return gridCache;
@@ -208,7 +208,7 @@
  function captureExport(project){
   if(snapshots.has(project))return snapshots.get(project);const points=[],view=readings(),grid=metricGrid();
   if(!project.measurements?.export||!state().visible){const empty={gridSvg:'',svg:'',bounds:[]};snapshots.set(project,empty);return empty}
-  const addText=(p,label)=>{const half=textWidth(label)/2,rotation=G.readableAngle(angle());[{x:p.x-half-2,y:p.y-14},{x:p.x+half+2,y:p.y-14},{x:p.x+half+2,y:p.y+12},{x:p.x-half-2,y:p.y+12}].forEach(corner=>points.push(G.rotate(corner,p,rotation)))};
+  const addText=(p,label)=>{const half=textWidth(label)/2;points.push({x:p.x-half-2,y:p.y-14},{x:p.x+half+2,y:p.y-14},{x:p.x+half+2,y:p.y+12},{x:p.x-half-2,y:p.y+12})};
   points.push(...grid.points);
   if(state().showWalls)state().walls.filter(w=>w.visible).forEach(w=>{const a=toCanvas(w.a),b=toCanvas(w.b);points.push(a,b);addText(wallLabelPoint(w),w.name)});
   if(view.meta?.visible){view.rows.forEach(r=>{points.push(r.a,r.b);if(G.distance(r.a,r.b)>8)addText({x:(r.a.x+r.b.x)/2,y:(r.a.y+r.b.y)/2},cm(r.distance))});if(view.point)points.push({x:view.point.x-5,y:view.point.y-5},{x:view.point.x+5,y:view.point.y+5})}
