@@ -2,7 +2,7 @@
 (function(){
  'use strict';
  const G=window.MeasurementGeometry,S=window.MeasurementState,W=window.VastuWallTools,R=window.VastuRooms,C=window.VastuScaleChecks,NS='http://www.w3.org/2000/svg',ORIGIN={x:800,y:600};
- const ids=['measurementTools','measurementToggleBtn','measureVisible','measureScaleStatus','scaleDrawBtn','scaleLengthRow','scaleLengthCm','calibrationApplyBtn','scaleResetBtn','measureInstruction','measurementCancelBtn','wallDrawBtn','measurementWalls','measureShowWalls','metricGridVisible','metricGridStep','metricGridStepRow','metricGridStatus','measureExport','objectMeasurements','objectMeasureVisible','objectMeasureGrid','objectGridRow','measureShowCenter','measurementTarget','measurementReadouts','measureShowLabels','placementStrip','placementReadout','transformModeBtn','measureShowSectors','measurementSectorStatus'];
+ const ids=['planMeasurementsPanel','measurementTools','measurementToggleBtn','measureVisible','measureScaleStatus','scaleDrawBtn','scaleLengthRow','scaleLengthCm','calibrationApplyBtn','scaleResetBtn','measureInstruction','measurementCancelBtn','wallDrawBtn','measurementWalls','measureShowWalls','metricGridVisible','metricGridStep','metricGridStepRow','metricGridStatus','measureExport','objectMeasurements','objectMeasureVisible','objectMeasureGrid','objectGridRow','measureShowCenter','measurementTarget','measurementReadouts','measureShowLabels','placementStrip','placementReadout','transformModeBtn','measureShowSectors','measurementSectorStatus'];
  const ui=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
  const SELECTOR='.vastu-grid,.purusha-grid,.axis-group,.overlay-wrap,.correction-object,.text-label,.footnote,.sticker';
  function svgElement(id,className){const node=document.createElementNS(NS,'svg');node.id=id;node.classList.add(className);node.setAttribute('viewBox','0 0 1600 1200');node.setAttribute('aria-hidden','true');canvas.appendChild(node);return node}
@@ -21,6 +21,7 @@
  function objects(){return [...canvas.querySelectorAll(SELECTOR)]}
  function objectId(el){return ensureMeasurementObjectId(el)}
  function selected(){return sel&&sel!==plan&&sel.matches(SELECTOR)?sel:null}
+ function planMeasurementsContext(){return !selected()&&(sel===plan||!!drawing||!!draft||!!C?.hasDraft()||!!W.selectedWallId())}
  function center(el){const r=el.getBoundingClientRect();return screenPoint({clientX:r.left+r.width/2,clientY:r.top+r.height/2})}
  function meta(el){const id=objectId(el);return Object.hasOwn(state().objects,id)?state().objects[id]:{visible:true,gridId:'',targetId:'',label:'',wallIds:[]}}
  function editMeta(el){const id=objectId(el);if(!Object.hasOwn(state().objects,id))state().objects[id]={...meta(el)};return state().objects[id]}
@@ -60,12 +61,13 @@
  }
  function syncControls(){
   const s=state(),el=selected(),enabled=s.showSectors||s.calibration||s.walls.length||Object.keys(s.objects).length||ui.measurementTools.open;
+  const context=planMeasurementsContext();if(ui.planMeasurementsPanel)ui.planMeasurementsPanel.hidden=!context;
   [['measureVisible','visible'],['measureShowWalls','showWalls'],['metricGridVisible','showGrid'],['measureExport','export'],['measureShowCenter','showCenter'],['measureShowLabels','showLabels'],['measureShowSectors','showSectors']].forEach(([id,key])=>ui[id].checked=s[key]);
   ui.measureScaleStatus.textContent=s.calibration?'Масштаб задан: отрезок '+cm(s.calibration.lengthCm):'Масштаб не задан';
   ui.scaleDrawBtn.textContent=s.calibration?'Изменить масштаб':'Отметить известную длину';
   ui.scaleResetBtn.hidden=!s.calibration;ui.scaleLengthRow.hidden=!draft;ui.measurementCancelBtn.hidden=!drawing&&!draft&&!C?.hasDraft();ui.calibrationApplyBtn.disabled=!draft;
   ui.metricGridStepRow.hidden=!s.showGrid;if(document.activeElement!==ui.metricGridStep)ui.metricGridStep.value=s.gridStepCm;
-  ui.measurementToggleBtn.setAttribute('aria-expanded',String(ui.measurementTools.open));
+  ui.measurementToggleBtn.setAttribute('aria-expanded',String(context&&ui.measurementTools.open));
   ui.objectMeasurements.hidden=!el||!enabled;if(!el)return;
   const m=meta(el);ui.objectMeasureVisible.checked=m.visible;ui.objectGridRow.hidden=el.matches('.vastu-grid')||(!s.showCenter&&!s.showSectors);
   const targets=objects().filter(o=>o!==el&&visible(o)).map((o,i)=>[objectId(o),objectName(o,i)]);
@@ -117,8 +119,9 @@
   R.renderWalls(ui.measurementWalls,renderWallRow);
  }
  function startDrawing(type,editId=''){
-  if(!planData||!plan.complete||!plan.naturalWidth){ui.measurementTools.open=true;message('Сначала загрузите план квартиры.');return}
+  if(!planData||!plan.complete||!plan.naturalWidth){selectPlan();ui.measurementTools.open=true;message('Сначала загрузите план квартиры.');sceneChanged();return}
   if(type==='wall'&&!editId&&state().walls.length>=500){message('В проекте уже 500 стен.');return}
+  if(type==='scale'||type==='check')selectPlan();
   C?.cancelDraft();window.VastuRuler?.deactivate();W.beginDrawing(type);drawing={type,editId,points:[]};draft=null;interactionState=state();hover=null;ui.measurementTools.open=true;canvas.classList.add('measurement-drawing');
   message(type==='scale'||type==='check'?'Отметьте начало и конец отрезка известной длины.':type==='direction'?'Отметьте две точки вдоль прямой стены. Она задаст направление новых стен.':'Отметьте начало и конец внутренней стороны стены.');sceneChanged();
  }
@@ -201,6 +204,7 @@
  }
  function render(){
   if((drawing||draft)&&interactionState!==state()){drawing=null;draft=null;interactionState=null;hover=null;canvas.classList.remove('measurement-drawing');message('')}
+  if(selected()&&(drawing||draft||C?.hasDraft()))cancelDrawing();
   C?.sceneChanged();W.sceneChanged();window.VastuRuler?.sceneChanged();syncControls();R.syncControls();renderWalls();const view=readings(),grid=metricGrid();renderReadouts(view);renderPlacementReadout(view);svg.innerHTML=overlay(view,true,state().showLabels&&!window.VastuInteraction?.isDragging());
   if(renderedGridKey!==grid.key){metricSvg.innerHTML=grid.svg;metricSvg.dataset.stepCm=state().gridStepCm;renderedGridKey=grid.key}
   ui.metricGridStatus.textContent=!state().showGrid?'':!factor()?'Сначала задайте масштаб.':grid.tooDense?'Увеличьте размер клетки: сетка слишком частая.':'Одна клетка — '+cm(state().gridStepCm)+'. Сетка поворачивается вместе с планом.';
@@ -215,7 +219,7 @@
   if(grid.legend)addText(grid.legend.point,grid.legend.label);
   const result={gridSvg:grid.svg,svg:overlay(view,false,true)+(grid.legend?textAt(grid.legend.point,grid.legend.label):''),bounds:points.flatMap(p=>[{x:p.x-3,y:p.y-3},{x:p.x+3,y:p.y+3}])};snapshots.set(project,result);return result;
  }
- ui.measurementToggleBtn.onclick=()=>{ui.measurementTools.open=!ui.measurementTools.open;sceneChanged();if(ui.measurementTools.open)ui.measurementTools.scrollIntoView({block:'nearest'})};
+ ui.measurementToggleBtn.onclick=()=>{selectPlan();ui.measurementTools.open=true;syncControls();sceneChanged();ui.measurementTools.scrollIntoView({block:'nearest'})};
  ui.measurementTools.addEventListener('toggle',sceneChanged);
  ui.scaleDrawBtn.onclick=()=>startDrawing('scale');ui.wallDrawBtn.onclick=()=>startDrawing('wall');ui.measurementCancelBtn.onclick=()=>cancelDrawing();
  ui.calibrationApplyBtn.onclick=()=>{const value=Number(ui.scaleLengthCm.value.trim().replace(',','.'));if(!draft||!Number.isFinite(value)||value<=0||value>1000000){message('Введите положительную длину в сантиметрах.');return}const c={...draft,lengthCm:value};changed(()=>state().calibration=c);cancelDrawing(false);message('Масштаб задан. Отметьте стены; для проверки можно внести контрольный замер другой стены.')};
@@ -229,7 +233,7 @@
  R.attach({changed,selected,meta,editMeta,redraw:sceneChanged,message});
  C?.attach({factor,toPlan,toCanvas,screenPoint,startDrawing,cancelDrawing,changed,redraw:sceneChanged,message});
  window.VastuRuler?.attach({factor,toPlan,toCanvas,screenPoint,cancelDrawing,redraw:sceneChanged,isDrawing:()=>!!drawing||!!draft||!!C?.hasDraft()});
- W.attach({factor,toPlan,toCanvas,screenPoint,startDrawing,cancelDrawing,duplicateWall,redraw:sceneChanged,isDrawing:()=>!!drawing||!!draft||!!C?.hasDraft(),toolsOpen:()=>ui.measurementTools.open});
+ W.attach({factor,toPlan,toCanvas,screenPoint,startDrawing,cancelDrawing,duplicateWall,redraw:sceneChanged,isDrawing:()=>!!drawing||!!draft||!!C?.hasDraft(),toolsOpen:()=>ui.measurementTools.open&&planMeasurementsContext()});
  canvas.addEventListener('pointerdown',event=>{suppressClickUntil=0;takePoint(event)},true);
  ['mousedown','touchstart'].forEach(type=>canvas.addEventListener(type,e=>{if(drawing){e.preventDefault();e.stopImmediatePropagation()}},{capture:true,passive:false}));
  canvas.addEventListener('pointermove',e=>{if(drawing){hover=screenPoint(e);sceneChanged()}},true);

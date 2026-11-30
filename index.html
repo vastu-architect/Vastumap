@@ -58,65 +58,6 @@
         <button onclick="showAllLayers()">Показать все</button>
       </div>
       <div class="layers-list" id="layersList" aria-label="Слои проекта"></div>
-      <details class="measurement-tools" id="measurementTools">
-        <summary>Размеры плана</summary>
-        <div class="measurement-tools-body">
-          <label class="switch-line"><input type="checkbox" id="measureVisible" checked> Разметка на плане</label>
-          <h3 class="measurement-step-title">1. Задайте масштаб</h3>
-          <p class="hint" id="measureScaleStatus">Отметьте отрезок известной длины</p>
-          <button class="full-action" id="scaleDrawBtn" type="button">Отметить известную длину</button>
-          <div id="scaleLengthRow" hidden>
-            <label>Длина отмеченного отрезка, см<input id="scaleLengthCm" inputmode="decimal" placeholder="Например, 500"></label>
-            <button class="full-action" id="calibrationApplyBtn" type="button">Применить масштаб</button>
-          </div>
-          <button class="measurement-text-action" id="scaleResetBtn" type="button" hidden>Сбросить масштаб</button>
-          <details class="scale-check-tools">
-            <summary>Проверить масштаб по другим размерам</summary>
-            <p class="hint">Отметьте известные длины в разных направлениях и частях плана. Контрольные замеры проверяют основной масштаб.</p>
-            <button id="scaleCheckDrawBtn" class="full-action" type="button">+ Контрольный отрезок</button>
-            <div id="scaleCheckLengthRow" hidden>
-              <label>Реальная длина, см<input id="scaleCheckLengthCm" inputmode="decimal" placeholder="Например, 300"></label>
-              <button id="scaleCheckApplyBtn" class="full-action" type="button">Добавить замер</button>
-            </div>
-            <p id="scaleCheckStatus" class="hint" role="status"></p>
-            <div id="scaleChecks"></div>
-          </details>
-          <p class="measurement-instruction" id="measureInstruction" role="status"></p>
-          <button id="measurementCancelBtn" type="button" hidden>Отменить разметку</button>
-          <div class="measurement-section-head"><strong>2. Отметьте стены</strong><button id="wallDrawBtn" type="button">+ Стена</button></div>
-          <div class="wall-drawing-controls">
-            <button id="wallFreeAngleBtn" type="button" aria-pressed="false">Свободный угол</button>
-            <label class="switch-line"><input id="wallSnap" type="checkbox" checked> Привязка к концам стен</label>
-            <details class="wall-direction-options">
-              <summary>Направление стен на плане</summary>
-              <p class="hint">Для наклонённого JPEG отметьте прямую стену. Новые стены будут параллельны или перпендикулярны ей.</p>
-              <button id="wallDirectionBtn" type="button">Задать направление стен</button>
-              <button id="wallDirectionResetBtn" class="measurement-text-action" type="button" hidden>Сбросить направление</button>
-              <p id="wallDirectionStatus" class="hint"></p>
-            </details>
-          </div>
-          <div class="room-list-controls">
-            <button id="roomAddBtn" type="button">+ Комната</button>
-            <div id="roomCreateRow" class="room-create-row" hidden>
-              <label>Название комнаты<input id="roomNameInput" maxlength="160" placeholder="Например, кухня"></label>
-              <div class="room-create-actions"><button id="roomCreateBtn" type="button">Добавить</button><button id="roomCreateCancelBtn" type="button">Отмена</button></div>
-            </div>
-            <label id="wallRoomTargetRow" hidden>Новые стены в комнате<select id="wallRoomTarget"><option value="">Без комнаты</option></select></label>
-          </div>
-          <div id="measurementWalls" class="measurement-walls"></div>
-          <h3 class="measurement-step-title">3. Выберите объект на плане</h3>
-          <p class="hint">Отступы от центра появятся в свойствах объекта.</p>
-          <details class="measurement-display-options">
-            <summary>Вид разметки и экспорт</summary>
-            <label class="switch-line"><input id="measureShowWalls" type="checkbox" checked> Стены и отступы</label>
-            <label class="switch-line"><input id="measureShowLabels" type="checkbox"> Подписи размеров на плане</label>
-            <label class="switch-line"><input id="metricGridVisible" type="checkbox"> Клетчатая сетка</label>
-            <label id="metricGridStepRow" hidden>Размер клетки, см<input id="metricGridStep" inputmode="decimal" value="25"></label>
-            <p class="hint" id="metricGridStatus"></p>
-            <label class="switch-line"><input id="measureExport" type="checkbox"> Разметка в PDF и PNG</label>
-          </details>
-        </div>
-      </details>
       <section class="correction-library">
         <div class="library-head">
           <h3>Коррекции</h3>
@@ -236,13 +177,7 @@
         </details>
       </details>
 
-      <section class="brahmasthan-tools" id="brahmasthanTools" hidden>
-        <h3>Брахмастан</h3>
-        <button class="full-action" id="nineRubiesBtn" type="button">9 рубинов</button>
-        <label class="switch-line"><input id="brahmasthanGridVisible" type="checkbox"> Подсетка 3×3</label>
-        <p class="hint">Повторное нажатие вернёт рубины в центры. Остальные объекты не перемещаются.</p>
-        <p class="hint" id="brahmasthanStatus" role="status"></p>
-      </section>
+
 
       <section class="property-group active" data-properties="grid">
         <p class="hint">Передвигайте сетку на плане. Для изменения размера и вращения включите «Размер и поворот».</p>
@@ -403,6 +338,13 @@
         </div>
         <div class="value-row"><label>Быстрый размер</label><span class="value"><span id="correctionSizeTxt">20</span> px</span></div>
         <input type="range" min="8" max="600" value="20" id="correctionSize">
+        <section class="brahmasthan-tools" id="brahmasthanTools" hidden>
+          <h3>Брахмастан</h3>
+          <button class="full-action" id="nineRubiesBtn" type="button">9 рубинов</button>
+          <label class="switch-line"><input id="brahmasthanGridVisible" type="checkbox"> Подсетка 3×3</label>
+          <p class="hint">Повторное нажатие вернёт рубины в центры. Остальные объекты не перемещаются.</p>
+          <p class="hint" id="brahmasthanStatus" role="status"></p>
+        </section>
       </section>
 
       <section class="property-group" data-properties="plan">
@@ -414,6 +356,67 @@
         <div class="step-control"><button onclick="stepPlan(-1)">-1&deg;</button><input type="number" value="0" id="planRot"><button onclick="stepPlan(1)">+1&deg;</button></div>
         <div class="value-row"><label>Прозрачность</label><span class="value"><span id="planOpacityTxt">85</span>%</span></div>
         <input type="range" min="10" max="100" value="85" id="planOpacity">
+      </section>
+      <section id="planMeasurementsPanel" class="plan-measurements-panel" hidden>
+        <details class="measurement-tools" id="measurementTools">
+          <summary>Размеры плана</summary>
+          <div class="measurement-tools-body">
+            <label class="switch-line"><input type="checkbox" id="measureVisible" checked> Разметка на плане</label>
+            <h3 class="measurement-step-title">1. Задайте масштаб</h3>
+            <p class="hint" id="measureScaleStatus">Отметьте отрезок известной длины</p>
+            <button class="full-action" id="scaleDrawBtn" type="button">Отметить известную длину</button>
+            <div id="scaleLengthRow" hidden>
+              <label>Длина отмеченного отрезка, см<input id="scaleLengthCm" inputmode="decimal" placeholder="Например, 500"></label>
+              <button class="full-action" id="calibrationApplyBtn" type="button">Применить масштаб</button>
+            </div>
+            <button class="measurement-text-action" id="scaleResetBtn" type="button" hidden>Сбросить масштаб</button>
+            <details class="scale-check-tools">
+              <summary>Проверить масштаб по другим размерам</summary>
+              <p class="hint">Отметьте известные длины в разных направлениях и частях плана. Контрольные замеры проверяют основной масштаб.</p>
+              <button id="scaleCheckDrawBtn" class="full-action" type="button">+ Контрольный отрезок</button>
+              <div id="scaleCheckLengthRow" hidden>
+                <label>Реальная длина, см<input id="scaleCheckLengthCm" inputmode="decimal" placeholder="Например, 300"></label>
+                <button id="scaleCheckApplyBtn" class="full-action" type="button">Добавить замер</button>
+              </div>
+              <p id="scaleCheckStatus" class="hint" role="status"></p>
+              <div id="scaleChecks"></div>
+            </details>
+            <p class="measurement-instruction" id="measureInstruction" role="status"></p>
+            <button id="measurementCancelBtn" type="button" hidden>Отменить разметку</button>
+            <div class="measurement-section-head"><strong>2. Отметьте стены</strong><button id="wallDrawBtn" type="button">+ Стена</button></div>
+            <div class="wall-drawing-controls">
+              <button id="wallFreeAngleBtn" type="button" aria-pressed="false">Свободный угол</button>
+              <label class="switch-line"><input id="wallSnap" type="checkbox" checked> Привязка к концам стен</label>
+              <details class="wall-direction-options">
+                <summary>Направление стен на плане</summary>
+                <p class="hint">Для наклонённого JPEG отметьте прямую стену. Новые стены будут параллельны или перпендикулярны ей.</p>
+                <button id="wallDirectionBtn" type="button">Задать направление стен</button>
+                <button id="wallDirectionResetBtn" class="measurement-text-action" type="button" hidden>Сбросить направление</button>
+                <p id="wallDirectionStatus" class="hint"></p>
+              </details>
+            </div>
+            <div class="room-list-controls">
+              <button id="roomAddBtn" type="button">+ Комната</button>
+              <div id="roomCreateRow" class="room-create-row" hidden>
+                <label>Название комнаты<input id="roomNameInput" maxlength="160" placeholder="Например, кухня"></label>
+                <div class="room-create-actions"><button id="roomCreateBtn" type="button">Добавить</button><button id="roomCreateCancelBtn" type="button">Отмена</button></div>
+              </div>
+              <label id="wallRoomTargetRow" hidden>Новые стены в комнате<select id="wallRoomTarget"><option value="">Без комнаты</option></select></label>
+            </div>
+            <div id="measurementWalls" class="measurement-walls"></div>
+            <h3 class="measurement-step-title">3. Выберите объект на плане</h3>
+            <p class="hint">Отступы от центра появятся в свойствах объекта.</p>
+            <details class="measurement-display-options">
+              <summary>Вид разметки и экспорт</summary>
+              <label class="switch-line"><input id="measureShowWalls" type="checkbox" checked> Стены и отступы</label>
+              <label class="switch-line"><input id="measureShowLabels" type="checkbox"> Подписи размеров на плане</label>
+              <label class="switch-line"><input id="metricGridVisible" type="checkbox"> Клетчатая сетка</label>
+              <label id="metricGridStepRow" hidden>Размер клетки, см<input id="metricGridStep" inputmode="decimal" value="25"></label>
+              <p class="hint" id="metricGridStatus"></p>
+              <label class="switch-line"><input id="measureExport" type="checkbox"> Разметка в PDF и PNG</label>
+            </details>
+          </div>
+        </details>
       </section>
     </aside>
   </main>

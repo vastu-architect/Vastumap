@@ -397,7 +397,7 @@ input[type=number],input:not([type]),#labelText,select{
 .layer-action[data-layer-ignore].is-on{background:#fff5e6;color:#926b35;border-color:#dbc39d}
 .layer-actions .layer-visibility{width:23px;height:25px}
 .layer-item{gap:5px}.layer-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.plan-anchor-controls .switch-line+.switch-line{margin-top:9px}
+.plan-anchor-controls .switch-line+.switch-line{margin-top:0}
 .wall-length-control{display:flex;align-items:center;gap:5px}
 .wall-length-control input{width:60px;min-width:0;flex:1;padding:8px;border:1px solid var(--line);border-radius:6px}
 .wall-length-control button{min-height:36px;padding:6px 8px;font-size:12px;white-space:nowrap}
@@ -715,9 +715,15 @@ input[type=number],input:not([type]),#labelText,select{
 .scale-check-row small{display:block;font-size:11px;line-height:1.45;color:var(--muted);margin:5px 0}
 .scale-check-actions{display:flex;gap:9px;flex-wrap:wrap}
 .scale-check-actions button{padding:5px 0;font-size:11px;background:transparent;color:var(--muted);text-decoration:underline}
-.plan-anchor-controls{margin:0 0 15px;padding:0 0 12px;border-bottom:1px solid var(--line)}
+.plan-anchor-controls{display:grid;gap:6px;margin:0 0 10px;padding:0 0 9px;border-bottom:1px solid var(--line)}
 .plan-anchor-controls[hidden]{display:none}
-.plan-anchor-controls .switch-line{display:flex;gap:7px;align-items:flex-start;font-size:12px;line-height:1.45}
+.plan-anchor-controls .switch-line{display:flex;gap:6px;align-items:flex-start;padding:0;font-size:11px;line-height:1.3}
+.plan-anchor-controls input{flex:none;margin:1px 0 0}
+.plan-measurements-panel{margin-top:16px}
+.plan-measurements-panel>.measurement-tools{margin:0}
+.plan-measurements-panel .measurement-tools-body{max-height:none;overflow:visible}
+.property-group>.brahmasthan-tools{margin:18px 0 0}
+.property-group>.brahmasthan-tools h3{margin:0 0 10px}
 #wallDuplicateBtn{min-height:36px;padding:7px 10px;font-size:12px;margin-right:5px}
 .room-list-controls{padding:10px 0;border-bottom:1px solid var(--line)}
 .room-list-controls>button{width:100%;min-height:34px}
@@ -1201,6 +1207,16 @@ input[type=number],input:not([type]),#labelText,select{
   position:relative;
   z-index:2;
 }
+
+.correction-object.spiral-hit-target{pointer-events:none}
+.correction-object.spiral-hit-target.selected{outline:none!important}
+.correction-hit-area{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:3}
+.spiral-selection-outline{stroke:none}
+.spiral-hit-target.selected .spiral-selection-outline{stroke:rgba(65,111,145,.85);stroke-width:1}
+.spiral-hit-target.locked.selected .spiral-selection-outline{stroke:#7f7a71}
+.spiral-hit-target .correction-caption,.spiral-hit-target .correction-handle,.spiral-hit-target .correction-rotate-handle{pointer-events:auto}
+body.exporting .correction-hit-area{display:none}
+@media print{.correction-hit-area{display:none}}
 
 .correction-link{
   position:absolute;

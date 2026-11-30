@@ -11,22 +11,26 @@
  const shown=el=>!!el?.isConnected&&isLayerVisible(el)&&!el.hidden&&getComputedStyle(el).display!=='none';
  const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
  function rect(el){return{left:parseFloat(el.style.left)||0,top:parseFloat(el.style.top)||0,width:storedDimension(el,'width',480),height:storedDimension(el,'height',480),rotation:Number(el.dataset.rot)||0}}
- function center(el){const box=el.getBoundingClientRect(),area=canvas.getBoundingClientRect();return{x:(box.left+box.width/2-area.left)/(area.width/canvas.offsetWidth)-canvas.clientLeft,y:(box.top+box.height/2-area.top)/(area.height/canvas.offsetHeight)-canvas.clientTop}}
- function metadata(el){return el?.dataset.measurementId&&state().objects[el.dataset.measurementId]||{}}
+ function center(el){if(typeof sceneObjectCenter==='function')return sceneObjectCenter(el);const box=el.getBoundingClientRect(),area=canvas.getBoundingClientRect();return{x:(box.left+box.width/2-area.left)/(area.width/canvas.offsetWidth)-canvas.clientLeft,y:(box.top+box.height/2-area.top)/(area.height/canvas.offsetHeight)-canvas.clientTop}}
+ function metadata(el){const id=el?.dataset.measurementId;return id&&Object.hasOwn(state().objects,id)?state().objects[id]:{}}
+ function selectedRuby(){return sel?.isConnected&&sel.matches('.correction-object')&&sel.dataset.category==='stones'&&sel.dataset.item==='ruby'?sel:null}
  function gridForSelection(el=sel){
   if(!el||el===plan||!el.isConnected)return null;
   if(el.matches('.vastu-grid'))return el;
-  const all=[...canvas.querySelectorAll('.vastu-grid')],preferred=metadata(el).gridId||state().activeGridId;
+  const all=[...canvas.querySelectorAll('.vastu-grid')],id=el.dataset.measurementId;
+  // An existing nine-ruby set keeps its own grid even if its measurement reference changes.
+  if(el.matches('.correction-object')&&el.dataset.category==='stones'&&el.dataset.item==='ruby'&&id){
+   const owner=Object.entries(state().brahmasthans).find(([,group])=>group.rubies.includes(id));
+   if(owner)return all.find(grid=>grid.dataset.gridId===owner[0])||null;
+  }
+  const preferred=metadata(el).gridId||state().activeGridId;
   if(preferred)return all.find(grid=>grid.dataset.gridId===preferred)||null;
   const visible=all.filter(shown),p=center(el),containing=visible.filter(grid=>G.sectorAt(rect(grid),p));
   return containing.length===1?containing[0]:containing.length>1?null:visible.length===1?visible[0]:null;
  }
  function contextGrid(){
-  const grid=sel?.matches('.vastu-grid')?sel:gridForSelection();if(!shown(grid)||!sel||!shown(sel))return null;
-  if(sel===grid)return grid;
-  const group=groupFor(grid.dataset.gridId),id=sel.dataset.measurementId;
-  if(group?.rubies.includes(id))return grid;
-  return G.sectorAt(rect(grid),center(sel))?.index===4?grid:null;
+  const ruby=selectedRuby();if(!shown(ruby))return null;
+  const grid=gridForSelection(ruby);return shown(grid)?grid:null;
  }
  function rubyById(id){if(!id)return null;return [...canvas.querySelectorAll('.correction-object')].find(el=>el.dataset.measurementId===id&&el.dataset.category==='stones'&&el.dataset.item==='ruby')||null}
  function guideRecords(project){
@@ -38,7 +42,15 @@
  function render(){
   if(isRestoring)return;
   const markup=guideSVG(liveGuide());if(markup!==lastMarkup){svg.innerHTML=markup;lastMarkup=markup}
-  const grid=contextGrid();ui.brahmasthanTools.hidden=!grid;if(!grid)return;
+  const ruby=selectedRuby();ui.brahmasthanTools.hidden=!ruby;if(!ruby)return;
+  const grid=gridForSelection(ruby),available=shown(ruby)&&shown(grid);
+  if(!available){
+   const group=grid&&groupFor(grid.dataset.gridId);
+   ui.brahmasthanGridVisible.checked=!!group?.visible;ui.brahmasthanGridVisible.disabled=true;
+   ui.nineRubiesBtn.textContent='9 рубинов';ui.nineRubiesBtn.disabled=true;
+   ui.brahmasthanStatus.textContent=!shown(ruby)?'Покажите рубин, чтобы расставить объекты в Брахмастане.':grid?'Покажите выбранную васту-сетку, чтобы расставить рубины.':'Добавьте васту-сетку или выберите одну сетку отсчёта для рубина.';
+   return;
+  }
   const group=groupFor(grid.dataset.gridId),count=group?group.rubies.filter(id=>rubyById(id)).length:0;
   ui.brahmasthanGridVisible.checked=!!group?.visible;ui.brahmasthanGridVisible.disabled=!group;
   ui.nineRubiesBtn.textContent=group?'Расставить 9 рубинов':'9 рубинов';
@@ -55,8 +67,9 @@
   let gridId=grid.dataset.gridId;const existing=groupFor(gridId);
   if(!existing&&Object.keys(state().brahmasthans).length>=200){feedback={gridId,text:'Достигнут предел: 200 наборов рубинов.'};sceneChanged();return}
   const slots=existing?.rubies||Array(9).fill(''),layout=G.brahmasthanLayout(rect(grid)),size=Math.min(32,Math.max(8,Math.min(rect(grid).width,rect(grid).height)/9*.4));
+  const selected=selectedRuby(),reusable=!existing&&selected?.dataset.locked!=='true'&&shown(selected)&&!Object.values(state().brahmasthans).some(group=>group.rubies.includes(selected.dataset.measurementId))?selected:null;
   const skippedCount=slots.filter(id=>{const ruby=rubyById(id);return ruby&&(ruby.dataset.locked==='true'||!shown(ruby))}).length;
-  const required=slots.filter(id=>{const ruby=rubyById(id);return !ruby||((ruby.dataset.locked!=='true'&&shown(ruby))&&!Object.hasOwn(state().objects,id))}).length;
+  const required=slots.filter((id,index)=>{const ruby=index===4&&reusable?reusable:rubyById(id);return !ruby||((ruby.dataset.locked!=='true'&&shown(ruby))&&!Object.hasOwn(state().objects,ruby.dataset.measurementId||id))}).length;
   if(Object.keys(state().objects).length+required>2000){feedback={gridId,text:'Недостаточно места в проекте для девяти объектов измерений.'};sceneChanged();return}
   const alreadyPlaced=existing&&layout.centers.every((p,index)=>{const ruby=rubyById(slots[index]);return ruby&&(ruby.dataset.locked==='true'||!shown(ruby)||(Object.hasOwn(state().objects,slots[index])&&Math.hypot(parseFloat(ruby.style.left)+storedDimension(ruby,'width',32)/2-p.x,parseFloat(ruby.style.top)+storedDimension(ruby,'height',32)/2-p.y)<.01))});
   if(alreadyPlaced){feedback={gridId,text:(skippedCount?'Скрытые или зафиксированные пропущены: '+skippedCount+'. ':'')+'Остальные рубины уже по центрам. Подсетка скрывается отдельно.'};sceneChanged();return}
@@ -71,6 +84,7 @@
     canvas.querySelectorAll('.axis-group').forEach(axis=>{if(axis.dataset.targetGridId===oldId)axis.dataset.targetGridId=gridId});
    }
    const group=groupFor(gridId)||(state().brahmasthans[gridId]={visible:true,rubies:Array(9).fill('')});
+   if(reusable)group.rubies[4]=ensureMeasurementObjectId(reusable);
    layout.centers.forEach((p,index)=>{
     let ruby=rubyById(group.rubies[index]);
     if(ruby&&(ruby.dataset.locked==='true'||!shown(ruby))){skipped++;return}
