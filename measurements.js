@@ -153,7 +153,7 @@
   ui.measurementSectorStatus.textContent=!state().showSectors||!view.point?'':view.sectorInfo?.sector?'Сектор: '+sectorName(view.sectorInfo):view.sectorInfo?.grid?'Объект вне васту-сетки.':'Выберите видимую сетку отсчёта. При наложении сеток укажите нужную вручную.';
   if(!view.el){output.replaceChildren();return}
   if(!visible(view.el)){output.innerHTML='<p class="hint">Объект скрыт. Покажите его в списке слоёв.</p>';return}
-  if(!factor()){output.innerHTML='<p class="hint">Задайте масштаб слева, чтобы видеть расстояния в сантиметрах.</p>';return}
+  if(!factor()){output.innerHTML='<p class="hint">Задайте масштаб в свойствах плана, чтобы видеть расстояния в сантиметрах.</p>';return}
   let html='';const headings={sector:'До границ сектора',wall:'Отступы до стен',object:'Между центрами',center:'От центра васту-сетки'};
   Object.entries(headings).forEach(([kind,title])=>{const rows=view.rows.filter(r=>r.kind===kind);if(!rows.length)return;html+='<h4>'+title+'</h4>';rows.forEach(r=>html+=readout(kind,r.reference,r.label,cm(r.distance),r.distance,r.side));if(kind==='center'&&view.centerInfo){const c=view.centerInfo;html+=readout('center-x',c.reference,'Вдоль сетки',cm(Math.abs(c.dx))+(c.dx<-.05?' влево':' вправо'),c.dx)+readout('center-y',c.reference,'Поперёк сетки',cm(Math.abs(c.dy))+(c.dy<-.05?' вниз':' вверх'),c.dy)}});
   if(state().showCenter&&!view.centerInfo)html+='<p class="hint">Выберите видимую васту-сетку для отсчёта.</p>';

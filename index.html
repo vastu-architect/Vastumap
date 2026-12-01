@@ -16,25 +16,49 @@
         <p>План и анализ пространства</p>
       </div>
     </div>
-    <nav class="project-actions" aria-label="Проект">
-      <label class="action primary file-action">Загрузить план<input type="file" accept="image/*" id="imageInput"></label>
-      <label class="action file-action">Открыть проект<input type="file" accept=".json" id="projectInput"></label>
-      <button class="action" onclick="restoreAutosave()">Восстановить</button>
-      <button class="action" onclick="saveProject()">Сохранить</button>
-      <span class="divider"></span>
-      <button class="icon-action" title="Отмена" onclick="undoLast()">&#8630;</button>
-      <button class="icon-action" title="Повтор" onclick="redoLast()">&#8631;</button>
-      <span class="divider"></span>
-      <button class="action" onclick="showExportPreview()">Предпросмотр</button>
-      <button class="action" onclick="exportPDF()">Экспорт PDF</button>
-      <label class="png-quality">PNG
-        <select id="pngQuality" title="Качество PNG">
-          <option value="1" selected>обычный</option>
-          <option value="2">HD x2</option>
-          <option value="3">Ultra x3</option>
-        </select>
-      </label>
-      <button class="action dark" onclick="exportPNG()">Экспорт PNG</button>
+    <nav class="project-actions" aria-label="Проект и инструменты">
+      <div class="header-group project-file-actions" role="group" aria-label="Проект">
+        <label class="action primary file-action" role="button" tabindex="0" aria-label="Загрузить план"><span class="action-label-full">Загрузить план</span><span class="action-label-short" aria-hidden="true">План</span><input type="file" accept="image/*" id="imageInput" tabindex="-1"></label>
+        <label class="action file-action" role="button" tabindex="0" aria-label="Открыть проект"><span class="action-label-full">Открыть проект</span><span class="action-label-short" aria-hidden="true">Открыть</span><input type="file" accept=".json" id="projectInput" tabindex="-1"></label>
+        <button class="action" id="saveProjectBtn" onclick="saveProject()">Сохранить</button>
+        <details class="toolbar-menu" id="projectMoreMenu">
+          <summary class="header-menu-summary more-summary" id="projectMoreToggle" aria-label="Другие действия проекта" title="Другие действия проекта">&#8943;</summary>
+          <div class="toolbar-menu-panel project-menu-panel">
+            <button class="action" data-toolbar-action onclick="restoreAutosave()">Восстановить автосохранение</button>
+          </div>
+        </details>
+      </div>
+      <div class="header-group history-actions" role="group" aria-label="История изменений">
+        <button class="icon-action" id="undoBtn" aria-label="Отменить действие" title="Отменить действие (Ctrl/⌘ Z)" onclick="undoLast()">&#8630;</button>
+        <button class="icon-action" id="redoBtn" aria-label="Повторить действие" title="Повторить действие (Ctrl/⌘ Shift Z)" onclick="redoLast()">&#8631;</button>
+      </div>
+      <div class="header-group canvas-tools" role="group" aria-label="Инструменты плана">
+        <button id="measurementToggleBtn" type="button" aria-controls="measurementTools" aria-expanded="false">Размеры</button>
+        <button id="rulerToggleBtn" type="button" aria-pressed="false">Линейка</button>
+        <button class="focus-action" id="focusModeBtn" onclick="toggleCorrectionFocus()">Фокус: выкл</button>
+        <div class="zoom-controls" role="group" aria-label="Масштаб просмотра">
+          <button id="zoomOutBtn" aria-label="Уменьшить масштаб просмотра" onclick="zoomAll(-0.1)">−</button>
+          <span><span id="zoomTxt">100</span>%</span>
+          <button id="zoomInBtn" aria-label="Увеличить масштаб просмотра" onclick="zoomAll(0.1)">+</button>
+        </div>
+      </div>
+      <div class="header-group export-actions">
+        <details class="toolbar-menu" id="exportMenu">
+          <summary class="action dark header-menu-summary" id="exportMenuToggle">Экспорт <span aria-hidden="true">⌄</span></summary>
+          <div class="toolbar-menu-panel">
+            <button class="action" data-toolbar-action onclick="showExportPreview()">Предпросмотр</button>
+            <button class="action" data-toolbar-action onclick="exportPDF()">Экспорт PDF</button>
+            <label class="png-quality">Качество PNG
+              <select id="pngQuality" aria-label="Качество PNG">
+                <option value="1" selected>обычный</option>
+                <option value="2">HD x2</option>
+                <option value="3">Ultra x3</option>
+              </select>
+            </label>
+            <button class="action dark" data-toolbar-action onclick="exportPNG()">Экспорт PNG</button>
+          </div>
+        </details>
+      </div>
     </nav>
   </header>
 
@@ -81,20 +105,6 @@
     </aside>
 
     <section class="work-area">
-      <div class="canvas-toolbar">
-        <div class="canvas-title">
-          <strong>Рабочий план</strong>
-          <span>Совместите план с сеткой и направлениями</span>
-        </div>
-        <div class="zoom-controls">
-          <button id="measurementToggleBtn" type="button" aria-controls="measurementTools" aria-expanded="false">Размеры</button>
-          <button id="rulerToggleBtn" type="button" aria-pressed="false">Линейка</button>
-          <button class="focus-action" id="focusModeBtn" onclick="toggleCorrectionFocus()">Фокус: выкл</button>
-          <button onclick="zoomAll(-0.1)">-</button>
-          <span><span id="zoomTxt">100</span>%</span>
-          <button onclick="zoomAll(0.1)">+</button>
-        </div>
-      </div>
       <div class="autosave-recovery" id="autosaveRecovery" role="status" hidden>
         <span>Найдено автосохранение. Если продолжить текущий проект, оно будет заменено.</span>
         <div>
@@ -127,6 +137,18 @@
         <small>Свойства слоя</small>
         <h2 id="propertyTitle">Сетка направлений</h2>
         <button class="delete-layer" onclick="delSel()">Удалить</button>
+      </div>
+
+      <div class="correction-card" id="correctionIdentityCard" role="group" aria-label="Выбранный объект" hidden>
+        <img id="correctionPreview" alt="">
+        <div class="correction-card-copy">
+          <strong id="correctionName">Коррекция</strong>
+          <span id="correctionCategoryName">Категория</span>
+        </div>
+        <div class="correction-card-actions">
+          <button id="correctionDuplicateBtn" class="duplicate-action correction-duplicate-action" type="button" aria-label="Дублировать объект" onclick="duplicateCorrection()">Дублировать</button>
+          <button id="correctionDeleteBtn" class="correction-delete-action" type="button" title="Удалить объект" onclick="delSel()">Удалить</button>
+        </div>
       </div>
 
       <div id="planAnchorControls" class="plan-anchor-controls" hidden>
@@ -288,14 +310,6 @@
       </section>
 
       <section class="property-group" data-properties="correction">
-        <div class="correction-card">
-          <img id="correctionPreview" alt="">
-          <div>
-            <strong id="correctionName">Коррекция</strong>
-            <span id="correctionCategoryName">Категория</span>
-          </div>
-        </div>
-        <button class="full-action duplicate-action correction-duplicate-action" onclick="duplicateCorrection()">Дублировать объект</button>
         <label class="switch-line" hidden><input type="checkbox" id="lockCorrection"> Зафиксировать объект</label>
         <div class="caption-settings">
           <label class="switch-line"><input type="checkbox" id="correctionShowCaption" checked> Показывать подпись объекта</label>
@@ -333,11 +347,11 @@
         <div class="step-control"><button onclick="stepCorrectionRot(-1)">-1&deg;</button><input type="number" min="0" max="360" value="0" id="correctionRot"><button onclick="stepCorrectionRot(1)">+1&deg;</button></div>
         <label class="switch-line"><input type="checkbox" id="correctionKeepRatio" checked> Сохранять пропорции</label>
         <div class="dimension-inputs">
-          <label>Ширина <input type="number" min="8" max="2000" value="20" id="correctionWidth"> px</label>
-          <label>Высота <input type="number" min="1" max="2000" value="20" id="correctionHeight"> px</label>
+          <label>Ширина <input type="number" min="8" max="2000" value="60" id="correctionWidth"> px</label>
+          <label>Высота <input type="number" min="1" max="2000" value="60" id="correctionHeight"> px</label>
         </div>
-        <div class="value-row"><label>Быстрый размер</label><span class="value"><span id="correctionSizeTxt">20</span> px</span></div>
-        <input type="range" min="8" max="600" value="20" id="correctionSize">
+        <div class="value-row correction-size-row"><label>Быстрый размер</label><div class="correction-size-actions"><button id="correctionQuickSize20" type="button" aria-label="Установить размер 20 px" title="Установить ширину 20 px" onclick="setCorrectionQuickSize(20)">20 px</button><span class="value"><span id="correctionSizeTxt">60</span> px</span></div></div>
+        <input type="range" min="8" max="600" value="60" id="correctionSize">
         <section class="brahmasthan-tools" id="brahmasthanTools" hidden>
           <h3>Брахмастан</h3>
           <button class="full-action" id="nineRubiesBtn" type="button">9 рубинов</button>
@@ -455,5 +469,6 @@
   <script src="ruler.js" defer></script>
   <script src="scale-controls.js" defer></script>
   <script src="measurements.js" defer></script>
+  <script src="toolbar.js" defer></script>
 </body>
 </html>
