@@ -45,6 +45,7 @@
   if(lock){lock.checked=locked;lock.disabled=!el}
   Object.entries(oldLocks).forEach(([type,id])=>{const input=document.getElementById(id);if(input)input.checked=!!el&&selType===type&&locked});
   editIds.forEach(id=>{const input=document.getElementById(id);if(input)input.disabled=locked});
+  const quickSize=document.getElementById('correctionQuickSize20');if(quickSize)quickSize.disabled=locked||selType!=='correction';
   document.querySelectorAll(editButtons).forEach(button=>button.disabled=locked);
   document.querySelectorAll('#directionInputs input').forEach(input=>input.disabled=locked);
   canvas.querySelectorAll('.vastu-grid').forEach(grid=>grid.querySelectorAll('.cell input').forEach(input=>input.readOnly=isLocked(grid)));

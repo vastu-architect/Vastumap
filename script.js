@@ -1,7 +1,7 @@
 let sel=null,selType="",gridCounter=0,labelCounter=0,footnoteCounter=0,stickerCounter=0,axisCounter=0,overlayCounter=0,purushaCounter=0,correctionCounter=0,captionGroupCounter=0,correctionGroups={},planData="",lastPlanRot=0,drag=null,zoomLevel=1,historyStack=[],redoStack=[],isRestoring=false,projectBaseName="vastu-project",exportBaseName="vastu-map";
 const canvas=document.getElementById("canvas"),plan=document.getElementById("planImage");
 plan.dataset.visible="true";
-const PROJECT_VERSION="4.10";
+const PROJECT_VERSION="4.11";
 const AUTOSAVE_KEY="vastu-studio-autosave-v1";
 let planDataRefCounter=0;
 let autosaveTimer=null,autosavePaused=false,recoveryPending=false;
@@ -1005,7 +1005,7 @@ function addCorrection(categoryId,itemId,d={}){
  if(!isRestoring&&Object.keys(d).length===0)pushHistory();
  correctionCounter++;
  const wrap=document.createElement("div");
- const width=d.width??(isRestoring?(def.size??80):20),ratio=def.aspect??1,height=d.height??Math.round(width/ratio);
+ const width=d.width??(isRestoring?(def.size??80):60),ratio=def.aspect??1,height=d.height??Math.round(width/ratio);
  wrap.className="correction-object";
  wrap.dataset.category=categoryId;wrap.dataset.item=itemId;
  wrap.dataset.width=width;wrap.dataset.height=height;wrap.dataset.rotation=d.rotation??0;wrap.dataset.opacity=d.opacity??100;
@@ -1051,6 +1051,19 @@ function updateCorrectionDimensions(width,height){
  if(selType!=="correction"||sel.dataset.locked==="true")return;
  const w=Math.max(8,Math.min(2000,num(width,20))),h=Math.max(1,Math.min(2000,num(height,20)));
  sel.dataset.width=w;sel.dataset.height=h;sel.style.width=w+"px";sel.style.height=h+"px";updateCorrectionArt(sel);updCorrectionPanel();
+}
+function setCorrectionQuickSize(size){
+ if(selType!=="correction"||!sel?.isConnected||sel.dataset.locked==="true")return;
+ const data=correctionState(sel),target=Number(size);
+ if(!Number.isFinite(target)||target<=0)return;
+ const minimum=Math.max(8/data.width,1/data.height),maximum=Math.min(2000/data.width,2000/data.height);
+ if(minimum>maximum)return;
+ const factor=Math.max(minimum,Math.min(target/data.width,maximum));
+ const width=data.width*factor,height=data.height*factor;
+ if(Math.abs(width-data.width)<1e-8&&Math.abs(height-data.height)<1e-8)return;
+ pushHistory();
+ updateCorrectionDimensions(width,height);
+ scheduleAutosave();notifyMeasurementSceneChanged();
 }
 function duplicateCorrection(){if(selType!=="correction")return;pushHistory();const data=correctionState(sel);data.left+=24;data.top+=24;delete data.captionGroup;delete data.captionHost;delete data.captionTargetX;delete data.captionTargetY;addCorrection(data.category,data.item,data)}
 function startCorrectionResize(e){
@@ -2146,7 +2159,10 @@ const propertyNames={grid:"Сетка направлений",purusha:"Пуру�
 function showProperties(type){
  document.querySelectorAll(".property-group").forEach(group=>group.classList.toggle("active",group.dataset.properties===type));
  propertyTitle.innerText=propertyNames[type]||"Выберите слой";
- document.querySelector(".delete-layer").style.display=type?"block":"none";
+ document.querySelector(".delete-layer").style.display=type&&type!=="correction"?"block":"none";
+ const card=document.getElementById("correctionIdentityCard"),deleteButton=document.getElementById("correctionDeleteBtn");
+ if(card)card.hidden=type!=="correction";
+ if(deleteButton)deleteButton.disabled=type!=="correction";
 }
 function selectPlan(){
  clearSel();
